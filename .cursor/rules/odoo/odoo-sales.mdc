@@ -1,0 +1,241 @@
+# Odoo Sales Module
+
+Use when working with sales orders, quotations, subscriptions, and customer transactions.
+
+## Model: sale.order (248 fields)
+
+**Required Fields:** `partner_id`
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | SO number (auto-generated, e.g., S00123) |
+| `partner_id` | many2one | Customer (required) |
+| `partner_invoice_id` | many2one | Invoice address |
+| `partner_shipping_id` | many2one | Delivery address |
+| `date_order` | datetime | Order date |
+| `validity_date` | date | Quote expiration |
+| `order_line` | one2many | Order lines |
+| `amount_untaxed` | monetary | Subtotal |
+| `amount_tax` | monetary | Tax |
+| `amount_total` | monetary | Total |
+| `state` | selection | Order state |
+| `invoice_status` | selection | Invoice status |
+| `user_id` | many2one | Salesperson |
+| `team_id` | many2one | Sales team |
+| `opportunity_id` | many2one | Linked CRM opportunity |
+| `campaign_id` | many2one | Marketing campaign |
+| `source_id` | many2one | UTM source |
+| `medium_id` | many2one | UTM medium |
+| `note` | text | Internal notes |
+| `payment_term_id` | many2one | Payment terms |
+| `pricelist_id` | many2one | Pricelist |
+
+### Order States
+
+| State | Description |
+|-------|-------------|
+| `draft` | Quotation |
+| `sent` | Quotation sent |
+| `sale` | Sales Order (confirmed) |
+| `done` | Locked |
+| `cancel` | Cancelled |
+
+### Invoice Status
+
+| Status | Description |
+|--------|-------------|
+| `upselling` | Upselling opportunity |
+| `invoiced` | Fully invoiced |
+| `to invoice` | Ready to invoice |
+| `no` | Nothing to invoice |
+
+## Model: sale.order.line (156 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `order_id` | many2one | Parent SO |
+| `product_id` | many2one | Product |
+| `name` | text | Description |
+| `product_uom_qty` | float | Quantity |
+| `product_uom` | many2one | Unit of measure |
+| `price_unit` | float | Unit price |
+| `discount` | float | Discount % |
+| `price_subtotal` | monetary | Subtotal |
+| `tax_id` | many2many | Taxes |
+
+## Subscriptions (sale.subscription.plan)
+
+| ID | Name |
+|----|------|
+| 1 | Monthly Plan |
+| 2 | Annual Plan |
+
+## Payment Terms (account.payment.term) - 10 Terms
+
+| ID | Name |
+|----|------|
+| 1 | Immediate Payment |
+| 2 | 15 Days |
+| 3 | 21 Days |
+| 4 | 30 Days |
+| 5 | 45 Days |
+| 6 | End of Following Month |
+| 7 | 30% Now, Balance 60 Days |
+| 8 | 2% 10, Net 30 |
+| 9 | 50% Now, Balance on Delivery |
+| 10 | Due on Receipt |
+
+## Common Sales Operations
+
+### Create a Quotation
+
+```python
+so_id = client.create('sale.order', {
+    'partner_id': customer_id,
+    'validity_date': '2025-02-15',
+    'payment_term_id': 4,  # 30 Days
+    'order_line': [
+        (0, 0, {
+            'product_id': product_id,
+            'name': 'SYNC Plan - Monthly Service',
+            'product_uom_qty': 12,  # 12 months
+            'price_unit': 199.00,
+        }),
+        (0, 0, {
+            'product_id': installation_product_id,
+            'name': 'Installation & Setup',
+            'product_uom_qty': 1,
+            'price_unit': 500.00,
+        }),
+    ],
+    'note': 'Thank you for choosing TerraSync!',
+})
+```
+
+### Send Quotation
+
+```python
+# Mark as sent
+client.write('sale.order', [so_id], {'state': 'sent'})
+
+# Or use action_quotation_send for email
+# client.execute_kw('sale.order', 'action_quotation_send', [so_id])
+```
+
+### Confirm Sales Order
+
+```python
+client.execute_kw('sale.order', 'action_confirm', [so_id])
+```
+
+### Link to CRM Opportunity
+
+```python
+# When creating
+so_id = client.create('sale.order', {
+    'partner_id': customer_id,
+    'opportunity_id': lead_id,  # Link to CRM lead/opportunity
+    ...
+})
+
+# Or update existing
+client.write('sale.order', [so_id], {'opportunity_id': lead_id})
+```
+
+### Create Invoice from SO
+
+```python
+# Create invoice
+client.execute_kw('sale.order', '_create_invoices', [so_id])
+
+# Get the created invoice
+so = client.read('sale.order', [so_id], ['invoice_ids'])
+invoice_ids = so[0].get('invoice_ids', [])
+```
+
+### Apply Discount
+
+```python
+# Create line with discount
+(0, 0, {
+    'product_id': product_id,
+    'name': 'Product with Discount',
+    'product_uom_qty': 1,
+    'price_unit': 1000.00,
+    'discount': 10.0,  # 10% discount
+})
+```
+
+### Search Sales Orders
+
+```python
+# Get all confirmed orders
+confirmed = client.search_read('sale.order',
+    [('state', '=', 'sale')],
+    fields=['name', 'partner_id', 'amount_total', 'date_order']
+)
+
+# Get orders for a customer
+customer_orders = client.search_read('sale.order',
+    [('partner_id', '=', customer_id)],
+    fields=['name', 'amount_total', 'state', 'invoice_status']
+)
+
+# Get orders needing invoicing
+to_invoice = client.search_read('sale.order',
+    [('invoice_status', '=', 'to invoice')],
+    fields=['name', 'partner_id', 'amount_total']
+)
+```
+
+## Subscriptions
+
+### Create Recurring Subscription
+
+```python
+# Subscriptions use sale.order with recurring fields
+subscription_id = client.create('sale.order', {
+    'partner_id': customer_id,
+    'is_subscription': True,  # Mark as subscription
+    'plan_id': 1,  # Monthly Plan
+    'order_line': [
+        (0, 0, {
+            'product_id': sync_plan_product_id,
+            'name': 'SYNC Plan Monthly',
+            'product_uom_qty': 1,
+            'price_unit': 199.00,
+        }),
+    ],
+})
+```
+
+## Using OdooClient Helper Methods
+
+```python
+# Get sales orders
+orders = client.get_sales_orders(limit=10)
+
+# Get orders for specific customer
+customer_orders = client.get_sales_orders(customer_id=partner_id)
+
+# Get confirmed orders only
+confirmed = client.get_sales_orders(state='sale')
+```
+
+## Products for Sales
+
+| ID | Name | Type | Price |
+|----|------|------|-------|
+| (Query your products) | | | |
+
+### Get Products
+
+```python
+products = client.get_products(limit=50)
+for p in products:
+    print(f"{p['default_code']}: {p['name']} - ${p['list_price']}")
+```

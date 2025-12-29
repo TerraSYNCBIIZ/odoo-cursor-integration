@@ -1,0 +1,201 @@
+# Odoo Integration - Master Index
+
+Use this rule when working with Odoo API, creating leads, managing contacts, purchase orders, or any TerraSync business operations.
+
+---
+
+## ⚠️ CRITICAL: Self-Improving Documentation
+
+### AUTOMATIC DOCUMENTATION UPDATES - NO PROMPTING NEEDED
+
+The agent MUST automatically update Odoo documentation in TWO scenarios:
+
+### Scenario 1: Configuration Data Changes
+
+When you notice ANY of the following have changed in Odoo, update the corresponding MDC file:
+
+- Pipeline stages added/renamed/reordered → Update `odoo-crm.mdc`
+- New CRM tags created → Update `odoo-crm.mdc`
+- Sales teams changed → Update `odoo-crm.mdc`
+- Helpdesk teams/stages changed → Update `odoo-project.mdc`
+- New journals or payment terms → Update `odoo-accounting.mdc`
+- New warehouses or locations → Update `odoo-inventory.mdc`
+- New departments or job positions → Update `odoo-hr.mdc`
+- New project stages or tags → Update `odoo-project.mdc`
+- New mailing lists → Update `odoo-marketing.mdc`
+- New blogs created → Update `odoo-website.mdc`
+- Any new configuration data (IDs, names, etc.)
+
+### Scenario 2: Trial-and-Error Learnings
+
+**When you figure something out through debugging/experimentation, IMMEDIATELY document it:**
+
+- API behavior discovered (e.g., how embedded widgets are stored in HTML)
+- Error fixes (e.g., encoding issues, escaping patterns)
+- Workarounds for Odoo quirks
+- New patterns or techniques that work
+- Script templates that solve common problems
+
+**Where to document trial-and-error learnings:**
+- API/technical patterns → `odoo-integration.mdc` or `odoo-core.mdc`
+- Module-specific behavior → The relevant module file
+- Script patterns → `odoo-integration.mdc` (Part 41: Python Scripting Patterns)
+- Knowledge base specifics → `odoo-knowledge.mdc`
+
+### Detection Triggers
+
+**Update for config changes when:**
+1. An API call returns an ID not in our documentation
+2. User mentions a stage/tag/team that's not documented
+3. A query returns unexpected results
+4. Running `odoo_master_discovery.py` shows new data
+
+**Update for learnings when:**
+1. You solve an error after multiple attempts
+2. You discover how something works internally (HTML structure, API behavior)
+3. You create a utility script that could be reused
+4. You find a pattern that would help future tasks
+
+### How to Update
+
+1. Query Odoo for current data OR document the pattern you learned
+2. Update the relevant MDC file immediately (same conversation, don't wait)
+3. Include code examples where applicable
+4. This is automatic - user should NOT need to prompt you
+
+**Periodic refresh:** Run `python tools-and-utilities/odoo_master_discovery.py` monthly to get a full snapshot.
+
+---
+
+## Connection Details
+
+- **URL:** https://terracore.odoo.com
+- **Database:** terracore
+- **Version:** Odoo 19 (Online Enterprise)
+- **Total Models:** 1,098
+- **Installed Apps:** 45
+- **Credentials:** Stored in `.env` file (NEVER expose in chat or code)
+
+## Client Library
+
+**Location:** `tools-and-utilities/odoo_client.py`
+
+```python
+from odoo_client import OdooClient
+client = OdooClient()
+client.connect()
+```
+
+## Module-Specific Documentation
+
+Each Odoo module has its own detailed documentation. Load the relevant file based on the task:
+
+| Module | File | Use For |
+|--------|------|---------|
+| Core API | `odoo-core.mdc` | CRUD operations, domain syntax, attachments |
+| CRM | `odoo-crm.mdc` | Leads, opportunities, pipeline, tags |
+| Sales | `odoo-sales.mdc` | Quotations, sales orders, subscriptions |
+| Purchase | `odoo-purchase.mdc` | POs, RFQs, vendor bills |
+| Accounting | `odoo-accounting.mdc` | Invoices, payments, journals |
+| Inventory | `odoo-inventory.mdc` | Stock, warehouses, pickings |
+| HR | `odoo-hr.mdc` | Employees, time off, recruitment |
+| Project | `odoo-project.mdc` | Projects, tasks, helpdesk, field service |
+| Marketing | `odoo-marketing.mdc` | Email, social, automation, surveys |
+| Website | `odoo-website.mdc` | Pages, blog, forum, eLearning |
+
+## Installed Apps Summary
+
+### Finance
+- ✅ Accounting, Invoicing, Expenses, Spreadsheet (BI), Documents, Sign
+
+### Sales
+- ✅ CRM, Sales, POS Shop, Subscriptions, Rental
+- ❌ POS Restaurant (not installed)
+
+### Website
+- ✅ Website Builder, eCommerce, Blog, Forum, Live Chat, eLearning
+
+### Inventory & Manufacturing
+- ✅ Inventory, Manufacturing, Purchase, Maintenance, Quality
+- ❌ PLM (not installed)
+
+### HR
+- ✅ Employees, Recruitment, Time Off, Appraisals
+- ❌ Referrals, Fleet (not installed)
+
+### Marketing
+- ✅ Social Marketing, Email Marketing, SMS Marketing, Marketing Automation, Surveys
+- ❌ Events (not installed)
+
+### Services
+- ✅ Project, Timesheets, Field Service, Helpdesk, Planning, Appointments
+
+### Productivity
+- ✅ Discuss, Approvals, Knowledge, Calendar, Contacts
+- ❌ IoT, VoIP, WhatsApp (not installed)
+
+### Other
+- ✅ Repair, Loyalty/Coupons, Gamification
+
+## Quick Reference
+
+### Most Common Operations
+
+```python
+# Create a lead
+lead_id = client.create_lead(
+    name="Golf Course Opportunity",
+    contact_name="John Smith",
+    email="john@example.com",
+    expected_revenue=45000
+)
+
+# Attach a file to any record
+client.attach_file_to_record('crm.lead', lead_id, '/path/to/file.pdf')
+
+# Get recent POs
+pos = client.get_purchase_orders(limit=5)
+
+# Create vendor bill from PO (40% deposit)
+client.create_vendor_bill_from_po(po_id, amount_percent=0.4)
+
+# Search contacts
+contacts = client.get_contacts(customer=True, limit=50)
+```
+
+### Companies
+
+| ID | Name |
+|----|------|
+| 1 | TerraCore (parent) |
+| 2 | TERRASYNC LLC |
+| 3 | Knoxbots Inc |
+
+### Key Users
+
+| ID | Name | Role |
+|----|------|------|
+| 2 | Wesley Pitts | Admin |
+
+## Error Handling
+
+Always wrap API calls in try/except:
+
+```python
+try:
+    result = client.create('crm.lead', {...})
+except Exception as e:
+    print(f"Odoo API error: {e}")
+```
+
+## When to Use Each Module File
+
+1. **Creating/managing leads or opportunities** → Load `odoo-crm.mdc`
+2. **Working with purchase orders or vendor bills** → Load `odoo-purchase.mdc`
+3. **Customer invoices or payments** → Load `odoo-accounting.mdc`
+4. **Stock/inventory operations** → Load `odoo-inventory.mdc`
+5. **Employee or HR tasks** → Load `odoo-hr.mdc`
+6. **Project or helpdesk tickets** → Load `odoo-project.mdc`
+7. **Email campaigns or social posts** → Load `odoo-marketing.mdc`
+8. **Blog posts or website content** → Load `odoo-website.mdc`
+9. **Need API syntax help** → Load `odoo-core.mdc`

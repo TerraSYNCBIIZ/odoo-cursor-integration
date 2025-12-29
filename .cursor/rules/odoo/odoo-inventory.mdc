@@ -1,0 +1,292 @@
+# Odoo Inventory Module
+
+Use when working with stock, warehouses, pickings, or product inventory.
+
+## Model: stock.warehouse (51 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Warehouse name |
+| `code` | char | Short code |
+| `partner_id` | many2one | Address |
+| `company_id` | many2one | Company |
+
+## Warehouses - 3 Warehouses
+
+| ID | Name | Code |
+|----|------|------|
+| 1 | Main Warehouse | WH |
+| 2 | TerraSync Warehouse | TS |
+| 3 | Knoxbots Warehouse | KB |
+
+## Stock Locations (stock.location) - 27 Locations
+
+### Location Types
+
+| Usage | Description |
+|-------|-------------|
+| `supplier` | Vendor location |
+| `customer` | Customer location |
+| `internal` | Internal warehouse location |
+| `inventory` | Inventory adjustment |
+| `production` | Manufacturing |
+| `transit` | Inter-warehouse transit |
+
+Key Locations:
+
+| ID | Name | Type |
+|----|------|------|
+| 1 | Physical Locations | view |
+| 4 | Partner Locations | view |
+| 5 | Partners/Vendors | supplier |
+| 8 | Partners/Customers | customer |
+| (Query for full list) | | |
+
+## Stock Picking Types (stock.picking.type) - 21 Types
+
+| ID | Name | Code | Warehouse |
+|----|------|------|-----------|
+| 1 | Receipts | incoming | Main |
+| 2 | Delivery Orders | outgoing | Main |
+| 3 | Internal Transfers | internal | Main |
+| (Query for full list) | | | |
+
+---
+
+## Model: stock.picking (117 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Reference (auto) |
+| `partner_id` | many2one | Partner |
+| `picking_type_id` | many2one | Operation type |
+| `location_id` | many2one | Source location |
+| `location_dest_id` | many2one | Destination |
+| `scheduled_date` | datetime | Scheduled date |
+| `date_done` | datetime | Effective date |
+| `state` | selection | Status |
+| `origin` | char | Source document |
+| `move_ids` | one2many | Stock moves |
+
+### Picking States
+
+| State | Description |
+|-------|-------------|
+| `draft` | Draft |
+| `waiting` | Waiting another operation |
+| `confirmed` | Waiting |
+| `assigned` | Ready |
+| `done` | Done |
+| `cancel` | Cancelled |
+
+## Model: stock.move (125 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `product_id` | many2one | Product |
+| `product_uom_qty` | float | Demand |
+| `quantity` | float | Done quantity |
+| `location_id` | many2one | Source |
+| `location_dest_id` | many2one | Destination |
+| `state` | selection | Status |
+
+## Model: stock.quant (45 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `product_id` | many2one | Product |
+| `location_id` | many2one | Location |
+| `quantity` | float | Quantity on hand |
+| `reserved_quantity` | float | Reserved |
+| `available_quantity` | float | Available |
+| `lot_id` | many2one | Lot/Serial |
+
+---
+
+## Common Inventory Operations
+
+### Create Receipt (from Vendor)
+
+```python
+receipt_id = client.create('stock.picking', {
+    'partner_id': vendor_id,
+    'picking_type_id': 1,  # Receipts
+    'location_id': 5,  # Vendors location
+    'location_dest_id': stock_location_id,  # Your warehouse stock
+    'scheduled_date': '2025-01-20',
+    'origin': 'P00015',  # From PO
+    'move_ids': [
+        (0, 0, {
+            'name': 'Robotic Mower K3',
+            'product_id': product_id,
+            'product_uom_qty': 2,
+            'location_id': 5,
+            'location_dest_id': stock_location_id,
+        }),
+    ],
+})
+```
+
+### Create Delivery Order
+
+```python
+delivery_id = client.create('stock.picking', {
+    'partner_id': customer_id,
+    'picking_type_id': 2,  # Delivery Orders
+    'location_id': stock_location_id,
+    'location_dest_id': 8,  # Customers location
+    'scheduled_date': '2025-01-25',
+    'origin': 'S00123',  # From SO
+    'move_ids': [
+        (0, 0, {
+            'name': 'Robotic Mower K3',
+            'product_id': product_id,
+            'product_uom_qty': 1,
+            'location_id': stock_location_id,
+            'location_dest_id': 8,
+        }),
+    ],
+})
+```
+
+### Validate/Complete a Picking
+
+```python
+# Check availability first
+client.execute_kw('stock.picking', 'action_assign', [picking_id])
+
+# Then validate
+client.execute_kw('stock.picking', 'button_validate', [picking_id])
+```
+
+### Check Stock Levels
+
+```python
+# Get stock quants for a product
+quants = client.search_read('stock.quant',
+    [('product_id', '=', product_id), ('location_id.usage', '=', 'internal')],
+    fields=['location_id', 'quantity', 'available_quantity']
+)
+
+for q in quants:
+    print(f"{q['location_id'][1]}: {q['quantity']} on hand, {q['available_quantity']} available")
+```
+
+### Get Product Availability
+
+```python
+# Get product with stock info
+products = client.search_read('product.product',
+    [('id', '=', product_id)],
+    fields=['name', 'qty_available', 'virtual_available', 'incoming_qty', 'outgoing_qty']
+)
+```
+
+### Get Pending Deliveries
+
+```python
+pending = client.search_read('stock.picking',
+    [('picking_type_id.code', '=', 'outgoing'), ('state', 'not in', ['done', 'cancel'])],
+    fields=['name', 'partner_id', 'scheduled_date', 'state', 'origin']
+)
+```
+
+### Get Pending Receipts
+
+```python
+pending_receipts = client.search_read('stock.picking',
+    [('picking_type_id.code', '=', 'incoming'), ('state', 'not in', ['done', 'cancel'])],
+    fields=['name', 'partner_id', 'scheduled_date', 'state', 'origin']
+)
+```
+
+## Using OdooClient Helper Methods
+
+```python
+# Get stock pickings
+pickings = client.get_stock_pickings(limit=20)
+
+# Get ready pickings only
+ready = client.get_stock_pickings(state='assigned')
+```
+
+---
+
+# PRODUCTS MODULE
+
+## Model: product.product (219+ fields via template)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Product name |
+| `default_code` | char | Internal reference (SKU) |
+| `type` | selection | Product type |
+| `list_price` | float | Sales price |
+| `standard_price` | float | Cost |
+| `categ_id` | many2one | Category |
+| `qty_available` | float | On hand |
+| `virtual_available` | float | Forecasted |
+
+### Product Types
+
+| Type | Description |
+|------|-------------|
+| `consu` | Consumable |
+| `service` | Service |
+| `product` | Storable Product |
+
+## Product Categories - 10 Categories
+
+| ID | Name |
+|----|------|
+| 1 | All |
+| 2 | All / Saleable |
+| 3 | All / Expenses |
+| (Query for full list) | |
+
+## Units of Measure (uom.uom) - 35 Units
+
+Common units:
+
+| ID | Name | Type |
+|----|------|------|
+| 1 | Units | reference |
+| 2 | Dozens | bigger |
+| 3 | Hours | reference |
+| 4 | Days | bigger |
+| 5 | kg | reference |
+
+## Product Operations
+
+### Create Product
+
+```python
+product_id = client.create('product.product', {
+    'name': 'Robotic Mower K3',
+    'default_code': 'MOWER-K3',
+    'type': 'product',  # Storable
+    'list_price': 7500.00,
+    'standard_price': 5500.00,
+    'categ_id': 2,  # Saleable
+})
+```
+
+### Search Products
+
+```python
+# By SKU
+product = client.get_product_by_sku('MOWER-K3')
+
+# Get all storable products
+storable = client.get_products(product_type='product')
+```

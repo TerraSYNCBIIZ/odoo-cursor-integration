@@ -1,0 +1,328 @@
+---
+description: Use when storing knowledge, creating SOPs, or managing documentation in Odoo
+alwaysApply: false
+---
+
+# Odoo Knowledge Management
+
+## Fortune 500-Style Structure
+
+TerraSync uses a professional 8-pillar knowledge structure:
+
+```
+🏢 01 - Company          → Mission, Policies, Organization
+⚙️ 02 - Operations       → SOPs, Field Ops, Equipment
+📈 03 - Sales & Marketing → Playbooks, Personas, Templates
+🤝 04 - Customer Success  → Onboarding, Support, Beta Sites
+💼 05 - Finance & Legal   → Accounting, Contracts, Investors
+👥 06 - People & Culture  → HR, Hiring, Training
+💻 07 - Technology        → Access, APIs, Documentation
+🎯 08 - Strategic         → Vision, Roadmap, Projects
+```
+
+---
+
+## Quick Reference: Where to Store What
+
+| Content Type | Section Key | Path |
+|--------------|-------------|------|
+| **Equipment SOPs** | `SOP_KRESS`, `SOP_HUSQVARNA` | Operations > SOPs > [Brand] |
+| **Troubleshooting** | `SOP_TROUBLESHOOTING` | Operations > SOPs > Troubleshooting |
+| **Installation guides** | `SOP_INSTALLATION` | Operations > SOPs > Installation |
+| **Sales scripts** | `DISCOVERY`, `SALES_PROCESS` | Sales > Playbook > [Stage] |
+| **Customer profiles** | `CUSTOMER_PERSONAS` | Sales > Customer Personas |
+| **Email templates** | `EMAIL_TEMPLATES` | Sales > Email Templates |
+| **Beta site notes** | `BETA_UT_GARDENS`, `BETA_OHIO` | Customer Success > Beta Sites |
+| **API/Partner docs** | `API_SPIIO`, `API_KORECHI` | Technology > Integrations |
+| **Account credentials** | `ACCOUNTS_PASSWORDS` | Technology > System Access |
+| **Company policies** | `POLICIES` | Company > Policies |
+| **HR/Employee docs** | `EMPLOYEE_HANDBOOK` | People & Culture > Handbook |
+| **Financial procedures** | `ACCOUNTING`, `PAYROLL` | Finance > Financial Ops |
+| **Strategic plans** | `VISION_GOALS`, `ROADMAP` | Strategic > Vision/Roadmap |
+| **Meeting notes** | `MEETING_NOTES` | Strategic > Meeting Notes |
+| **Projects/Tasks** | `PROJECTS` | Strategic > Projects |
+
+---
+
+## Complete Section IDs
+
+### Pillars (Top-Level)
+
+| Key | ID | Name |
+|-----|-----|------|
+| `COMPANY` | 257 | 🏢 01 - Company |
+| `OPERATIONS` | 262 | ⚙️ 02 - Operations |
+| `SALES_MARKETING` | 275 | 📈 03 - Sales & Marketing |
+| `CUSTOMER_SUCCESS` | 287 | 🤝 04 - Customer Success |
+| `FINANCE_LEGAL` | 297 | 💼 05 - Finance & Legal |
+| `PEOPLE_CULTURE` | 306 | 👥 06 - People & Culture |
+| `TECHNOLOGY` | 314 | 💻 07 - Technology |
+| `STRATEGIC` | 326 | 🎯 08 - Strategic |
+
+### Operations (Pillar 02)
+
+| Key | ID | Name |
+|-----|-----|------|
+| `SOPS` | 263 | 📋 Standard Operating Procedures |
+| `SOP_KRESS` | 264 | 🤖 Kress |
+| `SOP_HUSQVARNA` | 265 | 🤖 Husqvarna |
+| `SOP_GENERAL` | 266 | 🔧 General Equipment |
+| `SOP_INSTALLATION` | 267 | 🔌 Installation |
+| `SOP_MAINTENANCE` | 268 | 🛠️ Maintenance |
+| `SOP_TROUBLESHOOTING` | 269 | 🔍 Troubleshooting |
+| `FIELD_OPS` | 270 | 🌿 Field Operations |
+| `SITE_CHECKLISTS` | 271 | ✅ Site Checklists |
+| `QUALITY_STANDARDS` | 272 | ⭐ Quality Standards |
+| `SAFETY` | 273 | 🦺 Safety Protocols |
+| `TOOLS_EQUIPMENT` | 274 | 🧰 Tools & Equipment |
+
+### Sales & Marketing (Pillar 03)
+
+| Key | ID | Name |
+|-----|-----|------|
+| `SALES_PLAYBOOK` | 276 | 📘 Sales Playbook |
+| `SALES_PROCESS` | 277 | 🎯 Sales Process |
+| `DISCOVERY` | 278 | 🔎 Discovery & Qualification |
+| `PRESENTATIONS` | 279 | 📊 Presentations & Demos |
+| `PROPOSALS` | 280 | ✍️ Proposals & Closing |
+| `OBJECTIONS` | 281 | 💬 Objection Handling |
+| `CUSTOMER_PERSONAS` | 282 | 👤 Customer Personas |
+| `COMPETITORS` | 283 | 🏆 Competitor Analysis |
+| `MARKETING_MATERIALS` | 284 | 🎨 Marketing Materials |
+| `CASE_STUDIES` | 285 | 📖 Case Studies |
+| `EMAIL_TEMPLATES` | 286 | 📧 Email Templates |
+
+### Customer Success (Pillar 04)
+
+| Key | ID | Name |
+|-----|-----|------|
+| `ONBOARDING_CUSTOMER` | 288 | 🚀 Customer Onboarding |
+| `SUPPORT_PROCEDURES` | 289 | 🎧 Support Procedures |
+| `TROUBLESHOOTING_GUIDES` | 290 | 🔧 Troubleshooting Guides |
+| `FAQS` | 291 | ❓ FAQs |
+| `BETA_SITES` | 292 | 🧪 Beta Sites |
+| `BETA_UT_GARDENS` | 293 | 🌱 UT Gardens |
+| `BETA_OHIO` | 294 | 📍 Ohio 7 Kress |
+| `BETA_ORANGE_LAKE` | 295 | 🍊 Orange Lake |
+| `BETA_INTERNATIONAL` | 296 | 🌍 International Sites |
+
+### Finance & Legal (Pillar 05)
+
+| Key | ID | Name |
+|-----|-----|------|
+| `FINANCIAL_OPS` | 298 | 💰 Financial Operations |
+| `ACCOUNTING` | 299 | 📊 Accounting Procedures |
+| `PAYROLL` | 300 | 💵 Payroll (NACHA) |
+| `EXPENSES` | 301 | 🧾 Expense Policies |
+| `LEGAL` | 302 | ⚖️ Legal & Compliance |
+| `CONTRACTS` | 303 | 📝 Contracts & Templates |
+| `COMPLIANCE` | 304 | ✅ Compliance |
+| `INVESTORS` | 305 | 📈 Investor Relations |
+
+### People & Culture (Pillar 06)
+
+| Key | ID | Name |
+|-----|-----|------|
+| `EMPLOYEE_HANDBOOK` | 307 | 📖 Employee Handbook |
+| `HIRING` | 308 | 🎯 Hiring & Recruiting |
+| `JOB_DESCRIPTIONS` | 309 | 📄 Job Descriptions |
+| `INTERVIEW_RESOURCES` | 310 | 🎤 Interview Resources |
+| `ONBOARDING_EMPLOYEE` | 311 | 🚀 Employee Onboarding |
+| `BENEFITS` | 312 | 🎁 Benefits & Policies |
+| `TRAINING` | 313 | 📚 Training & Development |
+
+### Technology (Pillar 07)
+
+| Key | ID | Name |
+|-----|-----|------|
+| `SYSTEM_ACCESS` | 315 | 🔑 System Access |
+| `ACCOUNTS_PASSWORDS` | 316 | 🔐 Accounts & Passwords |
+| `VENDOR_PORTALS` | 317 | 🌐 Vendor Portals |
+| `INTEGRATIONS` | 318 | 🔗 Integrations & APIs |
+| `API_SPIIO` | 319 | 📡 Spiio |
+| `API_SOIL_SCOUT` | 320 | 🌱 Soil Scout |
+| `API_KORECHI` | 321 | 🤖 Korechi |
+| `API_MAINTAINME` | 322 | 📱 MaintainMe |
+| `TECH_DOCS` | 323 | 📚 Technical Documentation |
+| `ARCHITECTURE` | 324 | 🏗️ Architecture |
+| `DATA_ANALYTICS` | 325 | 📊 Data & Analytics |
+
+### Strategic (Pillar 08)
+
+| Key | ID | Name |
+|-----|-----|------|
+| `VISION_GOALS` | 327 | 🚀 Company Vision & Goals |
+| `ROADMAP` | 328 | 🗺️ Product Roadmap |
+| `GROWTH_IDEAS` | 329 | 💡 Growth Ideas |
+| `FEATURE_REQUESTS` | 330 | ✨ Feature Requests |
+| `OKRS` | 331 | 📊 OKRs & KPIs |
+| `MEETING_NOTES` | 332 | 📝 Meeting Notes |
+| `PROJECTS` | 333 | 📁 Projects |
+
+---
+
+## Usage Examples
+
+### Store Knowledge
+
+```python
+from odoo_client import OdooClient
+
+client = OdooClient()
+client.connect()
+
+# Store under any section using its key
+article_id = client.store_knowledge(
+    title="Korechi API Integration Guide",
+    content="<h2>Overview</h2><p>How to integrate with Korechi...</p>",
+    section='API_KORECHI',
+    icon='🔗'
+)
+```
+
+### Create an SOP
+
+```python
+article_id = client.create_sop(
+    title="How to Replace Husqvarna Blades",
+    content="""
+    <h2>Overview</h2>
+    <p>Procedure for safely replacing mower blades.</p>
+    
+    <h2>Prerequisites</h2>
+    <ul>
+        <li>Replacement blades (part #12345)</li>
+        <li>Torque wrench</li>
+    </ul>
+    
+    <h2>Steps</h2>
+    <ol>
+        <li>Power off and disconnect battery</li>
+        <li>Flip mower on its side</li>
+        <li>Remove old blades (counter-clockwise)</li>
+        <li>Install new blades (torque to 25 Nm)</li>
+    </ol>
+    """,
+    sop_category='SOP_HUSQVARNA',
+    icon='🔧'
+)
+```
+
+---
+
+## SOP Content Template
+
+```html
+<h2>Overview</h2>
+<p>Brief description of what this SOP covers.</p>
+
+<h2>Prerequisites</h2>
+<ul>
+    <li>Required tools/access</li>
+    <li>Required knowledge</li>
+</ul>
+
+<h2>Steps</h2>
+<ol>
+    <li>Step 1 with clear action</li>
+    <li>Step 2 with clear action</li>
+    <li>Step 3 with clear action</li>
+</ol>
+
+<h2>Expected Outcome</h2>
+<p>What success looks like.</p>
+
+<h2>Troubleshooting</h2>
+<p>Common issues and solutions.</p>
+```
+
+---
+
+## Searching & Updating
+
+```python
+# Search by name
+results = client.find_knowledge_article("EPOS")
+
+# Get all articles in a section
+sops = client.get_knowledge_articles(parent_id=265)  # Husqvarna
+
+# Update existing article
+client.update_knowledge_article(
+    article_id=127,
+    body="<p>Updated content...</p>",
+    icon='✅'
+)
+```
+
+---
+
+## Index Widget (Sub-Articles Display)
+
+Parent articles (folders) should have an Index widget to display their sub-articles. This creates a navigable tree structure in the Knowledge base.
+
+### How the Index Widget is Stored
+
+The Index widget is an embedded block in the article body HTML:
+
+```html
+<div data-embedded="articleIndex" data-embedded-props='{"articles":[...],"showAllChildren":true}'></div>
+```
+
+**Key attributes:**
+- `data-embedded="articleIndex"` - Identifies this as an index widget
+- `data-embedded-props` - JSON containing the article tree structure
+
+### Detecting if Article Has Index
+
+```python
+body = article.get('body') or ''
+has_index = 'data-embedded="articleIndex"' in body
+```
+
+### Adding Index Manually (Odoo UI)
+
+1. Open the article in Odoo Knowledge
+2. Type `/index` in the content area
+3. Select "Index" from the command menu
+4. Enable "Show All Children" for nested articles
+
+### Adding Index Programmatically
+
+Use the utility script:
+
+```bash
+# Check which articles need index
+python tools-and-utilities/check_knowledge_index.py
+
+# Preview changes (dry run)
+python tools-and-utilities/add_knowledge_index.py --dry-run
+
+# Apply index widgets to all articles missing them
+python tools-and-utilities/add_knowledge_index.py --apply
+```
+
+### Index Widget Props Structure
+
+```json
+{
+  "articles": [
+    {
+      "id": 264,
+      "name": "🤖 Kress",
+      "childIds": [
+        {"id": 143, "name": "📄 How to install Kress Reference station", "childIds": []},
+        {"id": 123, "name": "📄 Mapping with Kress", "childIds": []}
+      ]
+    }
+  ],
+  "showAllChildren": true
+}
+```
+
+### Best Practices
+
+- All parent articles (folders with children) should have an Index widget
+- Place the Index after the main heading (`<h1>`) in the article body
+- Use `showAllChildren: true` for full nested navigation
+- Run `check_knowledge_index.py` periodically to ensure consistency

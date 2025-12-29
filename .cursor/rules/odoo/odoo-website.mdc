@@ -1,0 +1,411 @@
+# Odoo Website Module
+
+Use when working with website pages, blog posts, forum, eLearning, or live chat.
+
+---
+
+# WEBSITE BUILDER
+
+## Model: website (104 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Website name |
+| `domain` | char | Domain |
+| `homepage_id` | many2one | Homepage |
+| `company_id` | many2one | Company |
+
+## Model: website.page (64 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Page name |
+| `url` | char | Page URL |
+| `is_published` | boolean | Published |
+| `website_id` | many2one | Website |
+
+## Model: website.menu (22 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Menu name |
+| `url` | char | URL |
+| `parent_id` | many2one | Parent menu |
+| `sequence` | integer | Order |
+
+---
+
+# BLOG
+
+## Model: blog.blog (34 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Blog name |
+| `subtitle` | char | Subtitle |
+| `active` | boolean | Active |
+
+## Blogs - 4 Blogs
+
+| ID | Name |
+|----|------|
+| 1 | TerraSync Blog |
+| 2 | News |
+| 3 | Industry Insights |
+| 4 | Product Updates |
+
+## Model: blog.post (48 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Post title |
+| `blog_id` | many2one | Blog |
+| `content` | html | Content |
+| `subtitle` | char | Subtitle |
+| `is_published` | boolean | Published |
+| `website_id` | many2one | Website |
+| `tag_ids` | many2many | Tags |
+| `author_id` | many2one | Author |
+| `visits` | integer | View count |
+| `post_date` | datetime | Publish date |
+
+## Blog Tags (blog.tag) - 1 Tag
+
+| ID | Name |
+|----|------|
+| (Query for tags) | |
+
+---
+
+# FORUM
+
+## Model: forum.forum (97 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Forum name |
+| `description` | html | Description |
+| `mode` | selection | Forum mode |
+| `karma_post` | integer | Karma to post |
+
+## Model: forum.post (80 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Title |
+| `forum_id` | many2one | Forum |
+| `content` | html | Content |
+| `state` | selection | State |
+| `is_correct` | boolean | Accepted answer |
+| `parent_id` | many2one | Parent (for answers) |
+| `tag_ids` | many2many | Tags |
+
+### Post States
+
+| State | Description |
+|-------|-------------|
+| `active` | Active |
+| `pending` | Pending moderation |
+| `close` | Closed |
+| `offensive` | Offensive |
+
+---
+
+# eLEARNING
+
+## Model: slide.channel (128 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Course name |
+| `description` | html | Description |
+| `is_published` | boolean | Published |
+| `website_id` | many2one | Website |
+| `slide_ids` | one2many | Content |
+| `enroll` | selection | Enrollment |
+
+### Enrollment Types
+
+| Type | Description |
+|------|-------------|
+| `public` | Public |
+| `invite` | On Invitation |
+
+## Model: slide.slide (103 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Content name |
+| `channel_id` | many2one | Course |
+| `slide_type` | selection | Type |
+| `is_published` | boolean | Published |
+| `sequence` | integer | Order |
+| `url` | char | Video URL |
+| `document_id` | many2one | Document |
+
+### Slide Types
+
+| Type | Description |
+|------|-------------|
+| `infographic` | Infographic |
+| `webpage` | Web Page |
+| `presentation` | Presentation |
+| `document` | Document |
+| `video` | Video |
+| `quiz` | Quiz |
+
+---
+
+# LIVE CHAT
+
+## Model: im_livechat.channel (34 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Channel name |
+| `user_ids` | many2many | Operators |
+| `button_text` | char | Button text |
+| `default_message` | char | Welcome message |
+
+---
+
+## Common Website Operations
+
+### Create Blog Post
+
+```python
+post_id = client.create('blog.post', {
+    'name': 'How Robotic Mowers Save Golf Courses Money',
+    'blog_id': 1,  # TerraSync Blog
+    'subtitle': 'A deep dive into ROI for autonomous lawn care',
+    'content': '''
+        <div class="container">
+            <h2>The True Cost of Traditional Mowing</h2>
+            <p>Golf course managers are discovering that robotic mowers
+            offer significant cost savings compared to traditional methods...</p>
+            
+            <h2>Key Benefits</h2>
+            <ul>
+                <li>24/7 operation without overtime</li>
+                <li>Reduced fuel costs</li>
+                <li>Lower labor expenses</li>
+                <li>Improved turf health</li>
+            </ul>
+        </div>
+    ''',
+    'is_published': False,  # Draft first
+})
+
+# Publish when ready
+client.write('blog.post', [post_id], {'is_published': True})
+```
+
+### Get Blog Posts
+
+```python
+# Get published posts
+posts = client.search_read('blog.post',
+    [('is_published', '=', True)],
+    fields=['name', 'blog_id', 'visits', 'post_date'],
+    order='post_date desc'
+)
+
+# Get posts for specific blog
+terrasync_posts = client.search_read('blog.post',
+    [('blog_id', '=', 1), ('is_published', '=', True)],
+    fields=['name', 'subtitle', 'visits']
+)
+```
+
+### Create Forum Question
+
+```python
+question_id = client.create('forum.post', {
+    'name': 'How do I adjust mowing height on K3?',
+    'forum_id': forum_id,
+    'content': '''
+        <p>I just installed my K3 mower and need to adjust the cutting height.
+        Can someone point me to the right settings?</p>
+    ''',
+})
+```
+
+### Create Forum Answer
+
+```python
+answer_id = client.create('forum.post', {
+    'name': 'Re: How do I adjust mowing height on K3?',
+    'forum_id': forum_id,
+    'parent_id': question_id,  # This makes it an answer
+    'content': '''
+        <p>Great question! You can adjust the height through the app:</p>
+        <ol>
+            <li>Open the SYNC app</li>
+            <li>Go to Settings > Mowing</li>
+            <li>Adjust the height slider</li>
+        </ol>
+    ''',
+})
+```
+
+### Create eLearning Course
+
+```python
+course_id = client.create('slide.channel', {
+    'name': 'K3 Mower Certification',
+    'description': '<p>Complete training for K3 robotic mower installation and maintenance.</p>',
+    'enroll': 'invite',  # Invitation only
+})
+
+# Add a video lesson
+lesson_id = client.create('slide.slide', {
+    'name': 'Introduction to K3',
+    'channel_id': course_id,
+    'slide_type': 'video',
+    'url': 'https://youtube.com/watch?v=...',
+    'sequence': 1,
+})
+
+# Add a document
+doc_lesson_id = client.create('slide.slide', {
+    'name': 'K3 Quick Start Guide',
+    'channel_id': course_id,
+    'slide_type': 'document',
+    'sequence': 2,
+})
+
+# Add a quiz
+quiz_id = client.create('slide.slide', {
+    'name': 'K3 Knowledge Check',
+    'channel_id': course_id,
+    'slide_type': 'quiz',
+    'sequence': 3,
+})
+```
+
+### Create Website Page
+
+```python
+page_id = client.create('website.page', {
+    'name': 'Special Offer',
+    'url': '/special-offer',
+    'is_published': True,
+    'website_id': 1,
+})
+```
+
+## Using OdooClient Helper Methods
+
+```python
+# Get blog posts
+posts = client.get_blog_posts(limit=20)
+posts = client.get_blog_posts(published_only=False)  # Include drafts
+
+# Create blog post
+post_id = client.create_blog_post(
+    name='New Feature Announcement',
+    blog_id=1,
+    content='<p>We are excited to announce...</p>',
+    publish=False  # Draft
+)
+```
+
+---
+
+# KNOWLEDGE BASE
+
+## Model: knowledge.article (97 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Article title |
+| `body` | html | Content |
+| `parent_id` | many2one | Parent article |
+| `sequence` | integer | Order |
+| `icon` | char | Icon |
+
+### Create Knowledge Article
+
+```python
+article_id = client.create('knowledge.article', {
+    'name': 'K3 Troubleshooting Guide',
+    'body': '''
+        <h2>Common Issues</h2>
+        <h3>Mower won't start</h3>
+        <p>Check the following:</p>
+        <ul>
+            <li>Battery charge level</li>
+            <li>Base station connection</li>
+            <li>Safety switches</li>
+        </ul>
+    ''',
+})
+```
+
+## Using OdooClient Helper Methods
+
+```python
+# Get knowledge articles
+articles = client.get_knowledge_articles(limit=20)
+
+# Create article
+article_id = client.create_knowledge_article(
+    name='Installation Checklist',
+    body='<p>Before installation, verify...</p>'
+)
+```
+
+---
+
+# DOCUMENTS
+
+## Model: documents.document (120 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Document name |
+| `folder_id` | many2one | Folder |
+| `tag_ids` | many2many | Tags |
+| `owner_id` | many2one | Owner |
+| `type` | selection | Type |
+| `attachment_id` | many2one | Attachment |
+
+## Document Tags (documents.tag) - 18 Tags
+
+| ID | Name | Color |
+|----|------|-------|
+| (Query for tags) | | |
+
+### Get Documents
+
+```python
+docs = client.get_documents(limit=50)
+docs_in_folder = client.get_documents(folder_id=5)
+
+# Get document tags
+tags = client.get_document_tags()
+```

@@ -1,0 +1,253 @@
+# Odoo HR Module
+
+Use when working with employees, departments, time off, recruitment, or appraisals.
+
+## Model: hr.employee (311 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Employee name |
+| `job_id` | many2one | Job position |
+| `department_id` | many2one | Department |
+| `parent_id` | many2one | Manager |
+| `coach_id` | many2one | Coach |
+| `work_email` | char | Work email |
+| `work_phone` | char | Work phone |
+| `mobile_phone` | char | Mobile |
+| `user_id` | many2one | Related user |
+| `address_id` | many2one | Work address |
+| `category_ids` | many2many | Employee tags |
+| `active` | boolean | Active |
+
+## Departments (hr.department) - 9 Departments
+
+| ID | Name | Manager |
+|----|------|---------|
+| 1 | Management | |
+| 2 | Sales | |
+| 3 | Operations | |
+| 4 | R&D | |
+| 5 | Field Service | |
+| (Query for full list) | | |
+
+## Job Positions (hr.job) - 11 Positions
+
+| ID | Name | Department |
+|----|------|------------|
+| 1 | CEO | Management |
+| 2 | Sales Manager | Sales |
+| 3 | Sales Rep | Sales |
+| 4 | Technician | Operations |
+| (Query for full list) | | |
+
+## Employee Categories/Tags (hr.employee.category) - 4 Tags
+
+| ID | Name | Color |
+|----|------|-------|
+| 1 | Full-time | |
+| 2 | Part-time | |
+| 3 | Contractor | |
+| 4 | Ambassador | |
+
+---
+
+# TIME OFF MODULE
+
+## Model: hr.leave (87 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `employee_id` | many2one | Employee |
+| `holiday_status_id` | many2one | Leave type |
+| `request_date_from` | date | Start date |
+| `request_date_to` | date | End date |
+| `number_of_days` | float | Duration |
+| `state` | selection | Status |
+| `name` | char | Description/reason |
+
+### Leave States
+
+| State | Description |
+|-------|-------------|
+| `draft` | To Submit |
+| `confirm` | To Approve |
+| `validate1` | Second Approval |
+| `validate` | Approved |
+| `refuse` | Refused |
+
+## Leave Types (hr.leave.type) - 6 Types
+
+| ID | Name |
+|----|------|
+| 1 | Paid Time Off |
+| 2 | Sick Time Off |
+| 3 | Unpaid |
+| 4 | Compensatory Days |
+| 5 | Bereavement |
+| 6 | Jury Duty |
+
+---
+
+# RECRUITMENT MODULE
+
+## Model: hr.applicant (116 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Applicant name |
+| `partner_name` | char | Applicant name (alt) |
+| `email_from` | char | Email |
+| `partner_phone` | char | Phone |
+| `job_id` | many2one | Applied for |
+| `stage_id` | many2one | Stage |
+| `user_id` | many2one | Recruiter |
+| `source_id` | many2one | Source |
+| `medium_id` | many2one | Medium |
+
+## Recruitment Stages (hr.recruitment.stage)
+
+| ID | Name | Sequence |
+|----|------|----------|
+| 1 | New | 1 |
+| 2 | Initial Qualification | 2 |
+| 3 | First Interview | 3 |
+| 4 | Second Interview | 4 |
+| 5 | Contract Proposal | 5 |
+| 6 | Hired | 6 |
+
+---
+
+# APPRAISALS MODULE
+
+## Model: hr.appraisal (75 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `employee_id` | many2one | Employee |
+| `manager_ids` | many2many | Managers |
+| `date_close` | date | Appraisal date |
+| `state` | selection | State |
+
+## Model: hr.appraisal.goal (54 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Goal name |
+| `employee_id` | many2one | Employee |
+| `deadline` | date | Deadline |
+| `progression` | selection | Progress |
+
+---
+
+# TIMESHEETS
+
+## Model: account.analytic.line (62 fields)
+
+### Key Fields for Timesheets
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Description |
+| `employee_id` | many2one | Employee |
+| `project_id` | many2one | Project |
+| `task_id` | many2one | Task |
+| `date` | date | Date |
+| `unit_amount` | float | Hours |
+
+---
+
+## Common HR Operations
+
+### Create Employee
+
+```python
+employee_id = client.create('hr.employee', {
+    'name': 'John Smith',
+    'job_id': 4,  # Technician
+    'department_id': 5,  # Field Service
+    'work_email': 'john@terrasync.com',
+    'work_phone': '555-123-4567',
+    'category_ids': [(6, 0, [1])],  # Full-time
+})
+```
+
+### Create Time Off Request
+
+```python
+leave_id = client.create('hr.leave', {
+    'employee_id': employee_id,
+    'holiday_status_id': 1,  # Paid Time Off
+    'request_date_from': '2025-02-10',
+    'request_date_to': '2025-02-14',
+    'name': 'Family vacation',
+})
+```
+
+### Approve Time Off
+
+```python
+client.execute_kw('hr.leave', 'action_approve', [leave_id])
+```
+
+### Create Job Applicant
+
+```python
+applicant_id = client.create('hr.applicant', {
+    'name': 'Jane Doe - Field Technician Application',
+    'partner_name': 'Jane Doe',
+    'email_from': 'jane@email.com',
+    'partner_phone': '555-987-6543',
+    'job_id': 4,  # Technician position
+    'stage_id': 1,  # New
+})
+```
+
+### Log Timesheet Entry
+
+```python
+timesheet_id = client.create('account.analytic.line', {
+    'name': 'Site survey at Pine Valley',
+    'employee_id': employee_id,
+    'project_id': project_id,
+    'task_id': task_id,
+    'date': '2025-01-15',
+    'unit_amount': 4.5,  # 4.5 hours
+})
+```
+
+### Get Employee Timesheets
+
+```python
+timesheets = client.search_read('account.analytic.line',
+    [('employee_id', '=', employee_id), ('date', '>=', '2025-01-01')],
+    fields=['name', 'date', 'project_id', 'unit_amount']
+)
+
+total_hours = sum(t['unit_amount'] for t in timesheets)
+```
+
+### Search Employees
+
+```python
+# Get all employees in Field Service
+field_techs = client.search_read('hr.employee',
+    [('department_id', '=', 5)],
+    fields=['name', 'job_id', 'work_email']
+)
+
+# Get employees by tag
+contractors = client.search_read('hr.employee',
+    [('category_ids', 'in', [3])],  # Contractor tag
+    fields=['name', 'job_id']
+)
+```

@@ -1,0 +1,287 @@
+# Odoo Marketing Module
+
+Use when working with email campaigns, social media, marketing automation, or surveys.
+
+---
+
+# EMAIL MARKETING
+
+## Model: mailing.mailing (118 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `subject` | char | Email subject |
+| `body_html` | html | Email content |
+| `mailing_type` | selection | `mail` or `sms` |
+| `mailing_model_id` | many2one | Recipients model |
+| `contact_list_ids` | many2many | Mailing lists |
+| `state` | selection | State |
+| `schedule_date` | datetime | Scheduled send |
+| `sent` | integer | Sent count |
+| `opened` | integer | Opened count |
+| `clicked` | integer | Clicked count |
+| `bounced` | integer | Bounced count |
+
+### Mailing States
+
+| State | Description |
+|-------|-------------|
+| `draft` | Draft |
+| `in_queue` | In Queue |
+| `sending` | Sending |
+| `done` | Sent |
+
+## Mailing Lists (mailing.list) - 3 Lists
+
+| ID | Name | Contacts |
+|----|------|----------|
+| 1 | Newsletter | (count) |
+| 2 | SYNC Plan Customers | (count) |
+| 3 | Golf Course Prospects | (count) |
+
+## Model: mailing.contact (39 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Contact name |
+| `email` | char | Email |
+| `list_ids` | many2many | Subscribed lists |
+| `subscription_list_ids` | one2many | Subscriptions |
+
+---
+
+# SOCIAL MARKETING
+
+## Model: social.post (104 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `message` | text | Post content |
+| `account_ids` | many2many | Social accounts |
+| `post_method` | selection | When to post |
+| `scheduled_date` | datetime | Schedule date |
+| `state` | selection | State |
+| `image_ids` | many2many | Attached images |
+
+### Post Methods
+
+| Method | Description |
+|--------|-------------|
+| `now` | Post immediately |
+| `scheduled` | Post at scheduled time |
+
+### Post States
+
+| State | Description |
+|-------|-------------|
+| `draft` | Draft |
+| `scheduled` | Scheduled |
+| `posting` | Posting |
+| `posted` | Posted |
+
+## Social Accounts (social.account)
+
+| ID | Name | Media Type |
+|----|------|------------|
+| (Query for connected accounts) | | |
+
+---
+
+# MARKETING AUTOMATION
+
+## Model: marketing.campaign (61 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Campaign name |
+| `model_id` | many2one | Target model |
+| `domain` | char | Filter domain |
+| `state` | selection | State |
+| `marketing_activity_ids` | one2many | Activities |
+
+## Model: marketing.activity (40 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Activity name |
+| `campaign_id` | many2one | Campaign |
+| `activity_type` | selection | Action type |
+| `trigger_type` | selection | Trigger |
+| `interval_number` | integer | Wait number |
+| `interval_type` | selection | Wait type |
+
+---
+
+# SURVEYS
+
+## Model: survey.survey (97 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `title` | char | Survey title |
+| `description` | html | Description |
+| `question_ids` | one2many | Questions |
+| `state` | selection | State |
+| `access_mode` | selection | Access mode |
+
+## Model: survey.question (65 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `title` | char | Question text |
+| `survey_id` | many2one | Survey |
+| `question_type` | selection | Question type |
+| `suggested_answer_ids` | one2many | Answer options |
+
+### Question Types
+
+| Type | Description |
+|------|-------------|
+| `simple_choice` | Multiple choice (single) |
+| `multiple_choice` | Multiple choice (multiple) |
+| `text_box` | Long text |
+| `char_box` | Short text |
+| `numerical_box` | Number |
+| `date` | Date |
+| `datetime` | Date & Time |
+| `matrix` | Matrix |
+
+---
+
+## Common Marketing Operations
+
+### Create Email Campaign
+
+```python
+campaign_id = client.create('mailing.mailing', {
+    'subject': 'New SYNC Plan Features Announcement',
+    'mailing_type': 'mail',
+    'body_html': '''
+        <div>
+            <h1>Exciting New Features!</h1>
+            <p>We've added amazing new features to SYNC Plan...</p>
+        </div>
+    ''',
+    'contact_list_ids': [(6, 0, [2])],  # SYNC Plan Customers list
+    'schedule_date': '2025-02-01 10:00:00',
+})
+```
+
+### Send Email Campaign
+
+```python
+# Put in queue
+client.execute_kw('mailing.mailing', 'action_put_in_queue', [campaign_id])
+
+# Or send immediately
+client.execute_kw('mailing.mailing', 'action_send_mail', [campaign_id])
+```
+
+### Add Contact to Mailing List
+
+```python
+contact_id = client.create('mailing.contact', {
+    'name': 'John Smith',
+    'email': 'john@golfclub.com',
+    'list_ids': [(6, 0, [3])],  # Golf Course Prospects
+})
+
+# Or use helper
+client.add_contact_to_mailing_list(
+    name='Jane Doe',
+    email='jane@example.com',
+    list_ids=[1, 3]  # Newsletter + Golf Prospects
+)
+```
+
+### Create Social Post
+
+```python
+post_id = client.create('social.post', {
+    'message': '''
+🏌️ Looking for a smarter way to maintain your golf course?
+
+Our robotic mowers work 24/7 so your team can focus on what matters.
+
+Learn more: https://terrasync.com
+#GolfCourse #SmartLawn #RoboticMowers
+    ''',
+    'account_ids': [(6, 0, [facebook_account_id, linkedin_account_id])],
+    'post_method': 'scheduled',
+    'scheduled_date': '2025-01-20 09:00:00',
+})
+```
+
+### Post to Social Media Now
+
+```python
+client.execute_kw('social.post', 'action_post', [post_id])
+```
+
+### Create Survey
+
+```python
+survey_id = client.create('survey.survey', {
+    'title': 'Customer Satisfaction Survey',
+    'description': '<p>Help us improve our service!</p>',
+    'access_mode': 'public',
+})
+
+# Add questions
+q1 = client.create('survey.question', {
+    'survey_id': survey_id,
+    'title': 'How satisfied are you with our service?',
+    'question_type': 'simple_choice',
+    'suggested_answer_ids': [
+        (0, 0, {'value': 'Very Satisfied'}),
+        (0, 0, {'value': 'Satisfied'}),
+        (0, 0, {'value': 'Neutral'}),
+        (0, 0, {'value': 'Dissatisfied'}),
+        (0, 0, {'value': 'Very Dissatisfied'}),
+    ],
+})
+```
+
+### Get Campaign Performance
+
+```python
+campaigns = client.search_read('mailing.mailing', 
+    [('state', '=', 'done')],
+    fields=['subject', 'sent', 'opened', 'clicked', 'bounced']
+)
+
+for c in campaigns:
+    open_rate = (c['opened'] / c['sent'] * 100) if c['sent'] else 0
+    print(f"{c['subject']}: {c['sent']} sent, {open_rate:.1f}% opened")
+```
+
+## Using OdooClient Helper Methods
+
+```python
+# Get mailing lists
+lists = client.get_mailing_lists()
+
+# Get social accounts
+accounts = client.get_social_accounts()
+
+# Create social post
+post_id = client.create_social_post(
+    message='Check out our new features!',
+    account_ids=[1, 2],
+    post_method='now'
+)
+```

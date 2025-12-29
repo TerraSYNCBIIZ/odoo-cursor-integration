@@ -1,0 +1,269 @@
+# Odoo Accounting Module
+
+Use when working with invoices, payments, journals, or accounting entries.
+
+## Model: account.move (266 fields)
+
+This is the main accounting model for ALL transaction types.
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Entry number (auto) |
+| `move_type` | selection | Entry type |
+| `partner_id` | many2one | Partner |
+| `invoice_date` | date | Invoice date |
+| `invoice_date_due` | date | Due date |
+| `ref` | char | Reference |
+| `invoice_origin` | char | Source document |
+| `invoice_line_ids` | one2many | Invoice lines |
+| `amount_untaxed` | monetary | Subtotal |
+| `amount_tax` | monetary | Tax |
+| `amount_total` | monetary | Total |
+| `amount_residual` | monetary | Amount due |
+| `state` | selection | State |
+| `payment_state` | selection | Payment status |
+| `journal_id` | many2one | Journal |
+| `currency_id` | many2one | Currency |
+| `payment_term_id` | many2one | Payment terms |
+
+### Move Types
+
+| Type | Description |
+|------|-------------|
+| `entry` | Journal Entry |
+| `out_invoice` | Customer Invoice |
+| `out_refund` | Customer Credit Note |
+| `in_invoice` | Vendor Bill |
+| `in_refund` | Vendor Credit Note |
+| `out_receipt` | Sales Receipt |
+| `in_receipt` | Purchase Receipt |
+
+### States
+
+| State | Description |
+|-------|-------------|
+| `draft` | Draft |
+| `posted` | Posted |
+| `cancel` | Cancelled |
+
+### Payment States
+
+| State | Description |
+|-------|-------------|
+| `not_paid` | Not Paid |
+| `partial` | Partially Paid |
+| `paid` | Paid |
+| `in_payment` | In Payment |
+| `reversed` | Reversed |
+
+## Model: account.payment (96 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `partner_id` | many2one | Partner |
+| `amount` | monetary | Amount |
+| `payment_type` | selection | `inbound` or `outbound` |
+| `partner_type` | selection | `customer` or `supplier` |
+| `journal_id` | many2one | Payment journal |
+| `payment_method_id` | many2one | Payment method |
+| `ref` | char | Memo |
+| `date` | date | Date |
+
+## Journals (account.journal) - 19 Journals
+
+| ID | Name | Type | Code |
+|----|------|------|------|
+| 1 | Customer Invoices | sale | INV |
+| 2 | Vendor Bills | purchase | BILL |
+| 3 | Miscellaneous Operations | general | MISC |
+| 7 | Bank | bank | BNK1 |
+| 8 | Cash | cash | CSH1 |
+| (Query for full list) | | | |
+
+## Chart of Accounts (account.account) - 50+ Accounts
+
+| ID | Code | Name | Type |
+|----|------|------|------|
+| (Query for your accounts) | | | |
+
+Account types:
+- `asset_receivable` - Receivable
+- `liability_payable` - Payable
+- `asset_cash` - Bank and Cash
+- `asset_current` - Current Assets
+- `liability_current` - Current Liabilities
+- `income` - Income
+- `expense` - Expenses
+
+## Taxes (account.tax) - 2 Taxes
+
+| ID | Name | Amount | Type |
+|----|------|--------|------|
+| 1 | Sales Tax | 9.25% | sale |
+| 2 | Purchase Tax | 9.25% | purchase |
+
+## Payment Terms (account.payment.term) - 10 Terms
+
+| ID | Name |
+|----|------|
+| 1 | Immediate Payment |
+| 2 | 15 Days |
+| 3 | 21 Days |
+| 4 | 30 Days |
+| 5 | 45 Days |
+| 6 | End of Following Month |
+| 7 | 30% Now, Balance 60 Days |
+| 8 | 2% 10, Net 30 |
+| 9 | 50% Now, Balance on Delivery |
+| 10 | Due on Receipt |
+
+---
+
+## Common Accounting Operations
+
+### Create Customer Invoice
+
+```python
+invoice_id = client.create('account.move', {
+    'move_type': 'out_invoice',
+    'partner_id': customer_id,
+    'invoice_date': '2025-01-15',
+    'payment_term_id': 4,  # 30 Days
+    'invoice_line_ids': [
+        (0, 0, {
+            'name': 'SYNC Plan Monthly Service',
+            'quantity': 1,
+            'price_unit': 199.00,
+        }),
+        (0, 0, {
+            'name': 'Installation Fee',
+            'quantity': 1,
+            'price_unit': 500.00,
+        }),
+    ],
+})
+```
+
+### Create Vendor Bill
+
+```python
+bill_id = client.create('account.move', {
+    'move_type': 'in_invoice',
+    'partner_id': vendor_id,
+    'invoice_date': '2025-01-15',
+    'ref': 'VENDOR-INV-12345',  # Vendor's invoice number
+    'invoice_origin': 'P00015',  # From PO
+    'invoice_line_ids': [
+        (0, 0, {
+            'name': 'Robotic Mower K3',
+            'quantity': 2,
+            'price_unit': 5500.00,
+        }),
+    ],
+})
+```
+
+### Post (Confirm) Invoice/Bill
+
+```python
+client.execute_kw('account.move', 'action_post', [invoice_id])
+```
+
+### Register Payment
+
+```python
+payment_id = client.create('account.payment', {
+    'partner_id': customer_id,
+    'amount': 699.00,
+    'payment_type': 'inbound',  # Receiving money
+    'partner_type': 'customer',
+    'journal_id': 7,  # Bank journal
+    'ref': 'Payment for INV/2025/00001',
+    'date': '2025-01-20',
+})
+
+# Confirm payment
+client.execute_kw('account.payment', 'action_post', [payment_id])
+```
+
+### Create Credit Note
+
+```python
+credit_note_id = client.create('account.move', {
+    'move_type': 'out_refund',  # Customer credit note
+    'partner_id': customer_id,
+    'invoice_date': '2025-01-20',
+    'ref': 'Refund for damaged goods',
+    'invoice_line_ids': [
+        (0, 0, {
+            'name': 'Refund - Damaged mower',
+            'quantity': 1,
+            'price_unit': 199.00,
+        }),
+    ],
+})
+```
+
+### Get Unpaid Invoices
+
+```python
+# Customer invoices
+unpaid_invoices = client.search_read('account.move', [
+    ('move_type', '=', 'out_invoice'),
+    ('payment_state', 'in', ['not_paid', 'partial']),
+    ('state', '=', 'posted'),
+], fields=['name', 'partner_id', 'amount_total', 'amount_residual', 'invoice_date_due'])
+
+# Vendor bills
+unpaid_bills = client.search_read('account.move', [
+    ('move_type', '=', 'in_invoice'),
+    ('payment_state', 'in', ['not_paid', 'partial']),
+    ('state', '=', 'posted'),
+], fields=['name', 'partner_id', 'amount_total', 'amount_residual', 'invoice_date_due'])
+```
+
+### Get Overdue Invoices
+
+```python
+from datetime import date
+
+overdue = client.search_read('account.move', [
+    ('move_type', '=', 'out_invoice'),
+    ('payment_state', 'in', ['not_paid', 'partial']),
+    ('invoice_date_due', '<', date.today().isoformat()),
+    ('state', '=', 'posted'),
+], fields=['name', 'partner_id', 'amount_residual', 'invoice_date_due'])
+```
+
+### Get Revenue for Period
+
+```python
+invoices = client.search_read('account.move', [
+    ('move_type', '=', 'out_invoice'),
+    ('state', '=', 'posted'),
+    ('invoice_date', '>=', '2025-01-01'),
+    ('invoice_date', '<=', '2025-01-31'),
+], fields=['amount_total'])
+
+total_revenue = sum(inv['amount_total'] for inv in invoices)
+```
+
+## Using OdooClient Helper Methods
+
+```python
+# Get vendor bills
+bills = client.get_vendor_bills(limit=10)
+
+# Get bills for specific vendor
+vendor_bills = client.get_vendor_bills(vendor_id=partner_id)
+
+# Create vendor bill from PO (40% deposit)
+bill_id = client.create_vendor_bill_from_po(po_id, amount_percent=0.4)
+
+# Post a bill
+client.post_vendor_bill(bill_id)
+```

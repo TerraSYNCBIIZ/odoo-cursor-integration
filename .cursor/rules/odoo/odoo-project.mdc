@@ -1,0 +1,236 @@
+# Odoo Project & Helpdesk Module
+
+Use when working with projects, tasks, helpdesk tickets, or field service.
+
+## Model: project.project (155 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Project name |
+| `partner_id` | many2one | Customer |
+| `user_id` | many2one | Project manager |
+| `date_start` | date | Start date |
+| `date` | date | End date |
+| `task_count` | integer | Number of tasks |
+| `description` | html | Description |
+| `privacy_visibility` | selection | Visibility |
+| `tag_ids` | many2many | Tags |
+| `stage_id` | many2one | Stage |
+
+## Model: project.task (207 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Task name |
+| `project_id` | many2one | Project |
+| `user_ids` | many2many | Assignees |
+| `stage_id` | many2one | Stage |
+| `priority` | selection | `'0'`=Normal, `'1'`=High |
+| `date_deadline` | date | Deadline |
+| `description` | html | Description |
+| `tag_ids` | many2many | Tags |
+| `partner_id` | many2one | Customer |
+| `planned_hours` | float | Planned hours |
+| `state` | selection | State |
+| `parent_id` | many2one | Parent task |
+
+## Task Stages (project.task.type) - 78 Stages
+
+Common stages:
+
+| Name | Sequence |
+|------|----------|
+| New | 1 |
+| In Progress | 2 |
+| Done | 3 |
+| Cancelled | 4 |
+
+(Query for your specific project stages)
+
+## Project Tags (project.tags) - 25 Tags
+
+| ID | Name | Color |
+|----|------|-------|
+| (Query for specific tags) | | |
+
+---
+
+# HELPDESK MODULE
+
+## Model: helpdesk.ticket (147 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Ticket subject |
+| `partner_id` | many2one | Customer |
+| `partner_email` | char | Customer email |
+| `partner_phone` | char | Customer phone |
+| `team_id` | many2one | Support team |
+| `stage_id` | many2one | Stage |
+| `user_id` | many2one | Assigned to |
+| `priority` | selection | `'0'`=Low to `'3'`=Urgent |
+| `tag_ids` | many2many | Tags |
+| `description` | html | Description |
+| `sla_ids` | many2many | SLA policies |
+| `sla_deadline` | datetime | SLA deadline |
+
+## Helpdesk Teams (helpdesk.team) - 5 Teams
+
+| ID | Name |
+|----|------|
+| 1 | Customer Support |
+| 2 | Technical Support |
+| 8 | SYNC Plan Support |
+| (Query for all) | |
+
+## Helpdesk Stages (helpdesk.stage) - 9 Stages
+
+| ID | Name | Sequence |
+|----|------|----------|
+| 1 | New | 1 |
+| 2 | In Progress | 2 |
+| 3 | Solved | 3 |
+| 4 | Cancelled | 4 |
+| (Query for all) | | |
+
+## Helpdesk Tags (helpdesk.tag) - 3 Tags
+
+| ID | Name | Color |
+|----|------|-------|
+| (Query for specific tags) | | |
+
+## Common Project Operations
+
+### Create a Project
+
+```python
+project_id = client.create('project.project', {
+    'name': 'Golf Course Installation - Pine Valley',
+    'partner_id': customer_id,
+    'user_id': 2,  # Wesley as PM
+    'date_start': '2025-02-01',
+    'date': '2025-03-15',
+    'description': '<p>Install 3 robotic mowers at Pine Valley Golf Club</p>',
+})
+```
+
+### Create a Task
+
+```python
+task_id = client.create('project.task', {
+    'name': 'Site Survey',
+    'project_id': project_id,
+    'user_ids': [(6, 0, [2])],  # Assign to Wesley
+    'date_deadline': '2025-02-05',
+    'priority': '1',  # High
+    'description': '<p>Complete site survey and map boundaries</p>',
+    'planned_hours': 4.0,
+})
+```
+
+### Update Task Stage
+
+```python
+# Move to "In Progress"
+client.write('project.task', [task_id], {'stage_id': in_progress_stage_id})
+```
+
+### Get Tasks for Project
+
+```python
+tasks = client.search_read('project.task',
+    [('project_id', '=', project_id)],
+    fields=['name', 'stage_id', 'user_ids', 'date_deadline']
+)
+```
+
+## Common Helpdesk Operations
+
+### Create a Support Ticket
+
+```python
+ticket_id = client.create('helpdesk.ticket', {
+    'name': 'Mower not starting after rain',
+    'partner_id': customer_id,
+    'partner_email': 'customer@golf.com',
+    'team_id': 8,  # SYNC Plan Support
+    'priority': '2',  # High
+    'description': '''
+        <p>Customer reports mower won't start after heavy rain.</p>
+        <p>Model: Korechi K3</p>
+        <p>Serial: KOR-2024-12345</p>
+    ''',
+})
+```
+
+### Assign Ticket
+
+```python
+client.write('helpdesk.ticket', [ticket_id], {
+    'user_id': 2,  # Assign to Wesley
+})
+```
+
+### Move Ticket to Solved
+
+```python
+client.write('helpdesk.ticket', [ticket_id], {'stage_id': solved_stage_id})
+```
+
+### Get Open Tickets
+
+```python
+open_tickets = client.search_read('helpdesk.ticket',
+    [('stage_id.name', 'not in', ['Solved', 'Cancelled'])],
+    fields=['name', 'partner_id', 'team_id', 'priority', 'create_date']
+)
+```
+
+## Field Service (project.task with FSM fields)
+
+Field service uses project.task with additional fields:
+
+```python
+# Create field service task
+fsm_task_id = client.create('project.task', {
+    'name': 'Mower Repair Visit',
+    'project_id': fsm_project_id,  # Field service project
+    'partner_id': customer_id,
+    'user_ids': [(6, 0, [technician_id])],
+    'date_deadline': '2025-01-20',
+    'planned_hours': 2.0,
+    'description': '<p>On-site repair for K3 mower</p>',
+})
+```
+
+## Using OdooClient Helper Methods
+
+```python
+# Get projects
+projects = client.get_projects(limit=20)
+
+# Get tasks for a project
+tasks = client.get_tasks(project_id=5)
+
+# Get all tasks
+all_tasks = client.get_tasks(limit=50)
+
+# Create helpdesk ticket
+ticket_id = client.create_helpdesk_ticket(
+    name='Issue with mower',
+    partner_id=customer_id,
+    team_id=8,
+    description='Customer reports issue...',
+    tag_ids=[1, 2]
+)
+
+# Get helpdesk tickets
+tickets = client.get_helpdesk_tickets(limit=20)
+tickets_for_team = client.get_helpdesk_tickets(team_id=8)
+```

@@ -1,0 +1,1765 @@
+# Odoo Integration - Complete AI Agent Operations Manual
+
+---
+
+## ⚠️ CRITICAL: Self-Improving Documentation (Automatic - No Prompting Needed)
+
+### Two Types of Updates You MUST Make Automatically:
+
+### 1. Configuration Data Changes
+
+| What Changed | Update File |
+|--------------|-------------|
+| CRM stages, tags, teams, lost reasons | `odoo-crm.mdc` or this file |
+| Helpdesk teams, stages, tags | `odoo-project.mdc` or this file |
+| Journals, payment terms, taxes | `odoo-accounting.mdc` or this file |
+| Warehouses, locations, picking types | `odoo-inventory.mdc` or this file |
+| Departments, jobs, leave types | `odoo-hr.mdc` or this file |
+| Project stages, tags | `odoo-project.mdc` or this file |
+| Mailing lists, social accounts | `odoo-marketing.mdc` or this file |
+| Blogs, forums | `odoo-website.mdc` or this file |
+
+### 2. Trial-and-Error Learnings
+
+**When you figure something out through debugging, IMMEDIATELY document it:**
+
+| What You Learned | Document In |
+|-----------------|-------------|
+| API behavior (how things are stored/structured) | This file or relevant module |
+| Error fixes (encoding, escaping, etc.) | This file (Part 41: Scripting Patterns) |
+| Workarounds for Odoo quirks | This file or relevant module |
+| New script patterns | This file + save script to `tools-and-utilities/` |
+| HTML/embed structures | `odoo-knowledge.mdc` or relevant module |
+
+**Triggers to update:**
+- API returns ID not in our docs → Update config data
+- Solved an error after multiple attempts → Document the fix
+- Discovered how something works internally → Document the pattern
+- Created a reusable script → Save it and document usage
+
+**To refresh all data:** Run `python tools-and-utilities/odoo_master_discovery.py`
+
+---
+
+## Odoo CLI Tool
+
+**Location:** `tools-and-utilities/odoo_cli.py`
+
+Quick operations without generating scripts:
+
+```bash
+# Create a lead
+python tools-and-utilities/odoo_cli.py lead --name "Golf Course" --contact "John Smith" --email "john@example.com" --phone "+1 555-1234"
+
+# View a lead
+python tools-and-utilities/odoo_cli.py lead --id 605
+
+# Search leads
+python tools-and-utilities/odoo_cli.py leads --search "Holston"
+
+# Search contacts
+python tools-and-utilities/odoo_cli.py contacts --search "golf"
+
+# Show pipeline
+python tools-and-utilities/odoo_cli.py pipeline
+
+# Update lead stage
+python tools-and-utilities/odoo_cli.py lead --id 605 --stage "Presentation"
+```
+
+### CLI Expansion Rule (AUTOMATIC)
+
+**When the user asks for an Odoo operation:**
+
+1. **Check if CLI can do it** - Does `odoo_cli.py` have this capability?
+2. **If NOT:** Add the capability to the CLI immediately
+3. **Document:** Update this file with the new command
+4. **Run:** Execute the new command
+
+**Examples of capabilities to add as needed:**
+- `python odoo_cli.py po --create` - Create purchase orders
+- `python odoo_cli.py bill --from-po 123` - Create bills from PO
+- `python odoo_cli.py activity --schedule` - Schedule activities
+- `python odoo_cli.py task --create` - Create project tasks
+- `python odoo_cli.py ticket --create` - Create helpdesk tickets
+
+**This is automatic - do NOT generate one-off scripts. Expand the CLI instead.**
+
+---
+
+> **MODULAR DOCUMENTATION AVAILABLE**: For detailed documentation by module, see `.cursor/rules/odoo/` directory:
+> - `odoo-index.mdc` - Master index and quick reference
+> - `odoo-core.mdc` - CRUD, domains, attachments, chatter
+> - `odoo-crm.mdc` - Leads, opportunities, pipeline
+> - `odoo-sales.mdc` - Quotations, orders, subscriptions
+> - `odoo-purchase.mdc` - POs, RFQs, vendor bills
+> - `odoo-accounting.mdc` - Invoices, payments, journals
+> - `odoo-inventory.mdc` - Stock, warehouses, products
+> - `odoo-hr.mdc` - Employees, time off, recruitment
+> - `odoo-project.mdc` - Projects, tasks, helpdesk
+> - `odoo-marketing.mdc` - Email, social, automation
+> - `odoo-website.mdc` - Blog, forum, eLearning
+
+## Connection Details
+
+- **URL:** https://terracore.odoo.com
+- **Database:** terracore
+- **Version:** Odoo 19 (Online Enterprise)
+- **Total Models:** 1,098
+- **Installed Apps:** 45 of 53 checked
+- **Credentials:** Stored in `.env` file (NEVER expose)
+
+## Installed Apps Summary
+
+**Finance:** Accounting, Invoicing, Expenses, Spreadsheet (BI), Documents, Sign
+**Sales:** CRM, Sales, POS Shop, Subscriptions, Rental
+**Website:** Website Builder, eCommerce, Blog, Forum, Live Chat, eLearning
+**Operations:** Inventory, Manufacturing, Purchase, Maintenance, Quality, Repair
+**HR:** Employees, Recruitment, Time Off, Appraisals
+**Marketing:** Social, Email, SMS, Marketing Automation, Surveys
+**Services:** Project, Timesheets, Field Service, Helpdesk, Planning, Appointments
+**Productivity:** Discuss, Approvals, Knowledge, Calendar, Contacts, Gamification, Loyalty/Coupons
+
+**Not Installed:** POS Restaurant, PLM, Referrals, Fleet, Events, IoT, VoIP, WhatsApp
+
+## Client Library
+
+**Location:** `tools-and-utilities/odoo_client.py`
+
+```python
+from odoo_client import OdooClient
+client = OdooClient()
+client.connect()
+```
+
+---
+
+# PART 1: CORE API OPERATIONS
+
+## Standard CRUD Methods (Available on ALL Models)
+
+Every Odoo model supports these methods:
+
+| Method | Signature | Returns | Description |
+|--------|-----------|---------|-------------|
+| `search` | `(domain, limit, order)` | `[ids]` | Find record IDs matching domain |
+| `search_read` | `(domain, fields, limit, order)` | `[{dict}]` | Search + read in one call |
+| `read` | `([ids], fields)` | `[{dict}]` | Read specific records by ID |
+| `create` | `({vals})` | `id` | Create new record, returns ID |
+| `write` | `([ids], {vals})` | `True` | Update records |
+| `unlink` | `([ids])` | `True` | Delete records |
+| `fields_get` | `(attributes)` | `{dict}` | Get field definitions |
+| `name_get` | `([ids])` | `[(id, name)]` | Get display names |
+
+### Domain Filter Syntax
+
+Domains are lists of tuples that define search conditions:
+
+```python
+# Operators: =, !=, >, >=, <, <=, like, ilike, in, not in, child_of, parent_of
+
+# Single condition
+[('state', '=', 'purchase')]
+
+# AND conditions (implicit)
+[('state', '=', 'purchase'), ('amount_total', '>', 10000)]
+
+# OR conditions (explicit)
+['|', ('state', '=', 'draft'), ('state', '=', 'sent')]
+
+# Complex: (A OR B) AND C
+['|', ('type', '=', 'lead'), ('type', '=', 'opportunity'), ('active', '=', True)]
+
+# Contains (case-insensitive)
+[('name', 'ilike', 'korechi')]
+
+# In list
+[('state', 'in', ['draft', 'sent', 'purchase'])]
+
+# Date range
+[('create_date', '>=', '2025-01-01'), ('create_date', '<=', '2025-12-31')]
+
+# Relational field
+[('partner_id.name', 'ilike', 'golf')]
+```
+
+---
+
+# PART 2: CRM MODULE
+
+## Model: crm.lead (141 fields)
+
+**Required Fields:** `name`, `type`
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Opportunity name (required) |
+| `type` | selection | 'lead' or 'opportunity' (required) |
+| `partner_id` | many2one | Linked contact |
+| `contact_name` | char | Contact person name |
+| `email_from` | char | Contact email |
+| `phone` | char | Phone number |
+| `partner_name` | char | Company name |
+| `stage_id` | many2one | Pipeline stage |
+| `user_id` | many2one | Salesperson |
+| `team_id` | many2one | Sales team |
+| `expected_revenue` | monetary | Expected deal value |
+| `probability` | float | Win probability (0-100) |
+| `date_deadline` | date | Expected closing date |
+| `priority` | selection | '0'=Low, '1'=Medium, '2'=High, '3'=Very High |
+| `tag_ids` | many2many | CRM tags |
+| `source_id` | many2one | Lead source (UTM) |
+| `medium_id` | many2one | Marketing medium (UTM) |
+| `campaign_id` | many2one | Marketing campaign (UTM) |
+| `description` | text | Internal notes |
+| `lost_reason_id` | many2one | Why deal was lost |
+
+### CRM Pipeline Stages (crm.stage)
+
+| ID | Name | Notes |
+|----|------|-------|
+| 0 | Lead | Starting point |
+| 1 | Important | High-priority leads |
+| 2 | First Touch | Initial contact made |
+| 3 | Discovery call is Set | Meeting scheduled |
+| 4 | Discovery Validation | Qualifying the opportunity |
+| 5 | Presentation stage | Demo/pitch delivered |
+| 6 | Pilot Program Contract Signature | Trial agreement |
+| 7 | Final Buying Steps | Closing activities |
+| 8 | Proposal Sent | Quote delivered |
+| 9 | On hold | Paused deals |
+| 10 | Converted | **WON** |
+| 11 | Onboarding | Post-sale setup |
+| 12 | Archived But not Lost | Inactive but not lost |
+| 13 | CLEARD 2025 | **WON** |
+
+### CRM Tags (crm.tag)
+
+| ID | Name | Color | Use Case |
+|----|------|-------|----------|
+| 14 | Slope | 3 | Terrain has slopes |
+| 15 | Complex Terrain | 3 | Difficult mowing conditions |
+| 16 | Enterprise | 9 | Large organization |
+| 17 | Small Business | 9 | SMB prospect |
+| 18 | Govt. | 9 | Government entity |
+| 19 | Residential | 5 | Home/residential |
+| 20 | High Priority | 1 | Urgent follow-up |
+| 21 | Medium Priority | 4 | Normal priority |
+| 22 | Low Priority | 10 | Can wait |
+| 23 | Louisville | 8 | Louisville territory |
+| 24 | HUB Pilot user | 7 | Beta testing HUB |
+
+### Sales Teams (crm.team)
+
+| ID | Name | Leader | Notes |
+|----|------|--------|-------|
+| 10 | TERRASYNC AMBASSADORS | None | Ambassador program |
+| 9 | TERRASYNC HUB BETA TESTER | Wesley Pitts | HUB beta users |
+| 8 | Knoxville Residential | Wesley Pitts | Residential sales |
+| 6 | West Palm Beach | Hudson Schmid | Florida territory |
+| 3 | Point of Sale | None | POS transactions |
+| 2 | Website | None | Website leads |
+
+### Lost Reasons (crm.lost.reason)
+
+| ID | Name |
+|----|------|
+| 1 | Too expensive |
+| 2 | We don't have people/skills |
+| 3 | Not enough stock |
+| 4 | Follow up time too slow |
+
+### UTM Sources (utm.source)
+
+| ID | Name |
+|----|------|
+| 1 | Search engine |
+| 2 | Lead Recall |
+| 3 | Newsletter |
+| 4 | Facebook |
+| 5 | X (Twitter) |
+| 6 | LinkedIn |
+| 11 | Livechat |
+
+### CRM Operations
+
+**Create a lead:**
+```python
+lead_id = client.create('crm.lead', {
+    'name': 'New Golf Course Opportunity',
+    'type': 'lead',  # or 'opportunity'
+    'contact_name': 'John Smith',
+    'email_from': 'john@example.com',
+    'phone': '555-1234',
+    'partner_name': 'Pine Valley Golf Club',
+    'expected_revenue': 45000,
+    'priority': '2',  # High
+    'tag_ids': [(6, 0, [16, 20])],  # Enterprise + High Priority
+    'source_id': 6,  # LinkedIn
+})
+```
+
+**Move lead to stage:**
+```python
+client.write('crm.lead', [lead_id], {'stage_id': 5})  # Presentation stage
+```
+
+**Convert lead to opportunity:**
+```python
+client.write('crm.lead', [lead_id], {'type': 'opportunity'})
+```
+
+**Add tags to lead:**
+```python
+# Add tag (4 = link)
+client.write('crm.lead', [lead_id], {'tag_ids': [(4, 20)]})  # Add High Priority
+
+# Set tags (6 = replace all)
+client.write('crm.lead', [lead_id], {'tag_ids': [(6, 0, [16, 20, 24])]})
+```
+
+**Mark as won:**
+```python
+# Move to Converted stage (ID 10)
+client.write('crm.lead', [lead_id], {'stage_id': 10})
+```
+
+**Mark as lost:**
+```python
+client.write('crm.lead', [lead_id], {
+    'active': False,
+    'lost_reason_id': 1  # Too expensive
+})
+```
+
+**Create a CRM tag:**
+```python
+tag_id = client.create('crm.tag', {
+    'name': 'New Tag Name',
+    'color': 5  # 0-11, see color reference
+})
+```
+
+---
+
+# PART 3: PURCHASE MODULE
+
+## Model: purchase.order (94 fields)
+
+**Required Fields:** `name`, `date_order`, `partner_id`, `currency_id`, `company_id`, `picking_type_id`
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | PO number (auto-generated) |
+| `partner_id` | many2one | Vendor |
+| `partner_ref` | char | Vendor's reference number |
+| `date_order` | datetime | Order deadline |
+| `date_planned` | datetime | Expected arrival |
+| `state` | selection | 'draft', 'sent', 'to approve', 'purchase', 'done', 'cancel' |
+| `invoice_status` | selection | 'no', 'to invoice', 'invoiced' |
+| `amount_untaxed` | monetary | Subtotal |
+| `amount_tax` | monetary | Tax amount |
+| `amount_total` | monetary | Total |
+| `order_line` | one2many | PO line items |
+| `invoice_ids` | many2many | Linked vendor bills |
+| `origin` | char | Source document |
+| `notes` | text | Terms and conditions |
+| `user_id` | many2one | Buyer |
+
+### PO States
+
+| State | Description |
+|-------|-------------|
+| `draft` | RFQ (Request for Quotation) |
+| `sent` | RFQ sent to vendor |
+| `to approve` | Waiting for approval |
+| `purchase` | Confirmed Purchase Order |
+| `done` | Fully received/billed |
+| `cancel` | Cancelled |
+
+### Invoice Status
+
+| Status | Description |
+|--------|-------------|
+| `no` | Nothing to bill |
+| `to invoice` | Waiting for vendor bill |
+| `invoiced` | Fully billed |
+
+### Purchase Operations
+
+**Get recent POs:**
+```python
+pos = client.search_read('purchase.order', 
+    fields=['name', 'partner_id', 'amount_total', 'state', 'invoice_status'],
+    limit=10, order='date_order desc')
+```
+
+**Get PO by name:**
+```python
+po = client.search_read('purchase.order', [('name', '=', 'P00013')])[0]
+```
+
+**Get PO lines:**
+```python
+po = client.read('purchase.order', [13], ['order_line'])[0]
+lines = client.read('purchase.order.line', po['order_line'],
+    ['product_id', 'name', 'product_qty', 'price_unit', 'price_subtotal'])
+```
+
+**Confirm RFQ to PO:**
+```python
+client.execute_kw('purchase.order', 'button_confirm', [po_id])
+```
+
+**Cancel PO:**
+```python
+client.execute_kw('purchase.order', 'button_cancel', [po_id])
+```
+
+**Set back to draft:**
+```python
+client.execute_kw('purchase.order', 'button_draft', [po_id])
+```
+
+---
+
+# PART 4: ACCOUNTING MODULE
+
+## Model: account.move (266 fields)
+
+This model handles ALL accounting entries: invoices, bills, credit notes, journal entries.
+
+**Required Fields:** `date`, `state`, `move_type`, `journal_id`, `auto_post`, `currency_id`
+
+### Move Types
+
+| move_type | Description |
+|-----------|-------------|
+| `entry` | Journal Entry |
+| `out_invoice` | Customer Invoice (we bill them) |
+| `out_refund` | Customer Credit Note |
+| `in_invoice` | **Vendor Bill** (they bill us) |
+| `in_refund` | Vendor Credit Note |
+| `out_receipt` | Sales Receipt |
+| `in_receipt` | Purchase Receipt |
+
+### Invoice/Bill States
+
+| State | Description |
+|-------|-------------|
+| `draft` | Not posted |
+| `posted` | Posted/confirmed |
+| `cancel` | Cancelled |
+
+### Journals (account.journal)
+
+| ID | Name | Code | Type |
+|----|------|------|------|
+| 1 | Customer Invoices | INV | sale |
+| 2 | Vendor Bills | BILL | purchase |
+| 3 | Miscellaneous Operations | MISC | general |
+| 6 | Home Federal Bank | BNK1 | bank |
+| 26 | Blue Business Cash(TM) | BNK2 | bank |
+| 7 | Cash | CSH1 | cash |
+
+### Payment Terms (account.payment.term)
+
+| ID | Name |
+|----|------|
+| 1 | Immediate Payment |
+| 2 | 15 Days |
+| 3 | 21 Days |
+| 4 | 30 Days |
+| 5 | 45 Days |
+| 6 | End of Following Month |
+| 8 | 30% Now, Balance 60 Days |
+| 9 | 2/7 Net 30 |
+
+### Taxes (account.tax)
+
+| ID | Name | Rate | Type |
+|----|------|------|------|
+| 2 | Tennessee Tax | 9.25% | purchase |
+| 6 | Tennessee | 9.25% | sale |
+
+### Accounting Operations
+
+**Create vendor bill from PO:**
+```python
+# Get PO details
+po = client.search_read('purchase.order', [('name', '=', 'P00013')])[0]
+lines = client.read('purchase.order.line', po['order_line'],
+    ['product_id', 'name', 'product_qty', 'price_unit'])
+
+# Build invoice lines
+invoice_lines = []
+for line in lines:
+    invoice_lines.append((0, 0, {
+        'product_id': line['product_id'][0] if line['product_id'] else False,
+        'name': line['name'],
+        'quantity': line['product_qty'] * 0.4,  # 40%
+        'price_unit': line['price_unit'],
+    }))
+
+# Create bill
+bill_id = client.create('account.move', {
+    'move_type': 'in_invoice',
+    'partner_id': po['partner_id'][0],
+    'invoice_date': '2025-12-23',
+    'invoice_origin': po['name'],
+    'ref': '40% Down Payment',
+    'invoice_line_ids': invoice_lines,
+})
+```
+
+**Post/confirm a bill:**
+```python
+client.execute_kw('account.move', 'action_post', [bill_id])
+```
+
+**Get unpaid vendor bills:**
+```python
+unpaid = client.search_read('account.move',
+    [('move_type', '=', 'in_invoice'), ('payment_state', '!=', 'paid')],
+    fields=['name', 'partner_id', 'amount_total', 'invoice_date_due'])
+```
+
+---
+
+# PART 5: CONTACTS MODULE
+
+## Model: res.partner (294 fields)
+
+This is the master contact model for customers, vendors, employees, companies, and individuals.
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Contact name |
+| `is_company` | boolean | True = Company, False = Individual |
+| `parent_id` | many2one | Parent company (for individuals) |
+| `email` | char | Email address |
+| `phone` | char | Phone |
+| `mobile` | char | Mobile phone |
+| `street` | char | Street address |
+| `street2` | char | Street line 2 |
+| `city` | char | City |
+| `state_id` | many2one | State/Province |
+| `zip` | char | ZIP/Postal code |
+| `country_id` | many2one | Country |
+| `customer_rank` | integer | >0 means is a customer |
+| `supplier_rank` | integer | >0 means is a vendor |
+| `category_id` | many2many | Contact tags |
+| `industry_id` | many2one | Industry |
+| `user_id` | many2one | Salesperson |
+| `comment` | text | Internal notes |
+| `website` | char | Website URL |
+| `vat` | char | Tax ID |
+
+### Partner Categories/Tags (res.partner.category)
+
+| ID | Name | Color |
+|----|------|-------|
+| 6 | Active | 6 |
+| 19 | Ambassador Candidate | 3 |
+| 20 | Beta Tester | 8 |
+| 4 | Commercial | 4 |
+| 21 | Commercial Landscaper | 9 |
+| 22 | Former Superintendent | 2 |
+| 5 | INVESTOR | 6 |
+| 18 | Irrigation | 3 |
+| 2 | MaintainME | 10 |
+| 1 | Residential | 4 |
+| 11 | Vendor | 10 |
+
+### Reference IDs
+
+- **USA Country ID:** 233
+- **Tennessee State ID:** 51
+
+### Contact Operations
+
+**Create a company:**
+```python
+company_id = client.create('res.partner', {
+    'name': 'Pine Valley Golf Club',
+    'is_company': True,
+    'email': 'info@pinevalley.com',
+    'phone': '555-123-4567',
+    'street': '123 Fairway Drive',
+    'city': 'Knoxville',
+    'state_id': 51,  # Tennessee
+    'zip': '37919',
+    'country_id': 233,  # USA
+    'category_id': [(6, 0, [4, 6])],  # Commercial + Active
+})
+```
+
+**Create an individual under a company:**
+```python
+person_id = client.create('res.partner', {
+    'name': 'John Smith',
+    'is_company': False,
+    'parent_id': company_id,  # Link to company
+    'email': 'john.smith@pinevalley.com',
+    'phone': '555-987-6543',
+    'function': 'Superintendent',  # Job title
+})
+```
+
+**Find contact by email:**
+```python
+contact = client.search_read('res.partner', [('email', '=', 'jim@korechi.com')])[0]
+```
+
+**Add tag to contact:**
+```python
+client.write('res.partner', [partner_id], {'category_id': [(4, 19)]})  # Add Ambassador Candidate
+```
+
+**Create a contact tag:**
+```python
+tag_id = client.create('res.partner.category', {
+    'name': 'Golf Course',
+    'color': 7
+})
+```
+
+---
+
+# PART 6: PRODUCTS MODULE
+
+## Model: product.product (269 fields)
+
+### Product Categories (product.category)
+
+| ID | Name |
+|----|------|
+| 1 | All |
+| 2 | All / Saleable |
+| 3 | All / Expenses |
+| 5 | All / Deliveries |
+| 7 | Goods |
+| 8 | Services |
+| 9 | Food |
+| 10 | HUSQVARNA |
+| 11 | SYNC Plan Services |
+
+### Product Types
+
+| Type | Description |
+|------|-------------|
+| `consu` | Consumable (no inventory tracking) |
+| `service` | Service |
+| `product` | Storable Product (inventory tracked) |
+
+### Product Operations
+
+**Search products:**
+```python
+products = client.search_read('product.product',
+    [('type', '=', 'product')],
+    fields=['name', 'default_code', 'list_price', 'qty_available'],
+    limit=20)
+```
+
+**Find by SKU:**
+```python
+product = client.search_read('product.product', [('default_code', '=', 'PIKR-001')])[0]
+```
+
+**Create product:**
+```python
+product_id = client.create('product.product', {
+    'name': 'Robotic Mower - Korechi Pikr',
+    'default_code': 'PIKR-001',
+    'type': 'product',
+    'list_price': 30430.00,
+    'standard_price': 25000.00,  # Cost
+    'categ_id': 2,  # Saleable
+})
+```
+
+---
+
+# PART 7: INVENTORY MODULE
+
+## Warehouses (stock.warehouse)
+
+| ID | Name | Code |
+|----|------|------|
+| 1 | KnoxBots Main HQ | WH |
+| 4 | KnoxBots | KB |
+| 5 | TERRASYNC PB | TPB |
+
+## Operation Types (stock.picking.type)
+
+| ID | Name | Code |
+|----|------|------|
+| 1 | Receipts | incoming |
+| 2 | Delivery Orders | outgoing |
+| 7 | Internal Transfers | internal |
+| 9 | Repairs | repair_operation |
+
+## Stock Operations
+
+**Get pending receipts:**
+```python
+receipts = client.search_read('stock.picking',
+    [('picking_type_id.code', '=', 'incoming'), ('state', 'not in', ['done', 'cancel'])],
+    fields=['name', 'partner_id', 'origin', 'scheduled_date', 'state'])
+```
+
+**Get stock levels:**
+```python
+# Get product with qty
+products = client.search_read('product.product',
+    [('type', '=', 'product')],
+    fields=['name', 'qty_available', 'virtual_available', 'incoming_qty', 'outgoing_qty'])
+```
+
+---
+
+# PART 8: HR MODULE
+
+## Departments (hr.department)
+
+| ID | Name | Manager |
+|----|------|---------|
+| 1 | Administration | None |
+| 8 | C Suite | None |
+| 6 | Field Service | None |
+| 9 | Marketing | Wesley Pitts |
+| 7 | OPERATIONS | Jet Tickle |
+| 2 | Sales | None |
+
+## Job Positions (hr.job)
+
+| ID | Name |
+|----|------|
+| 4 | Chief Executive Officer |
+| 11 | Chief Operating Officer |
+| 12 | Marketing Content Creator Intern |
+| 10 | Sales Agent |
+| 1 | Sales Manager |
+
+## Employee Tags (hr.employee.category)
+
+| ID | Name |
+|----|------|
+| 1 | Employee |
+| 2 | Consultant |
+| 3 | Demo |
+| 4 | Founder |
+
+## HR Operations
+
+**Get employees:**
+```python
+employees = client.search_read('hr.employee',
+    [('active', '=', True)],
+    fields=['name', 'work_email', 'job_id', 'department_id'])
+```
+
+**Create employee:**
+```python
+emp_id = client.create('hr.employee', {
+    'name': 'New Employee',
+    'work_email': 'new@terrasync.biz',
+    'job_id': 10,  # Sales Agent
+    'department_id': 2,  # Sales
+    'category_ids': [(6, 0, [1])],  # Employee tag
+})
+```
+
+---
+
+# PART 9: PROJECT MODULE
+
+## Project Tags (project.tags)
+
+| ID | Name |
+|----|------|
+| 11 | Administrative |
+| 5 | Billing |
+| 7 | DEMO PILOT |
+| 23 | FLEET |
+| 17 | HighPriority |
+| 3 | Install |
+| 6 | MaintainME |
+| 8 | Maintenance |
+| 9 | On-SiteVisit |
+| 25 | SYNC |
+| 4 | Service Visit |
+| 16 | Urgent |
+| 2 | Warranty |
+
+## Project Operations
+
+**Get projects:**
+```python
+projects = client.search_read('project.project',
+    fields=['name', 'partner_id', 'user_id', 'task_count'])
+```
+
+**Get tasks:**
+```python
+tasks = client.search_read('project.task',
+    [('project_id', '=', project_id)],
+    fields=['name', 'stage_id', 'user_ids', 'date_deadline', 'state'])
+```
+
+**Create task:**
+```python
+task_id = client.create('project.task', {
+    'name': 'Install mower at client site',
+    'project_id': project_id,
+    'user_ids': [(6, 0, [2])],  # Assign to Wesley
+    'date_deadline': '2025-01-15',
+    'tag_ids': [(6, 0, [3, 16])],  # Install + Urgent
+})
+```
+
+---
+
+# PART 10: FILE ATTACHMENTS
+
+## Model: ir.attachment
+
+Attach files to ANY record in Odoo.
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Filename |
+| `datas` | binary | Base64-encoded file content |
+| `res_model` | char | Model to attach to |
+| `res_id` | integer | Record ID to attach to |
+| `mimetype` | char | MIME type |
+| `type` | selection | 'binary' or 'url' |
+| `description` | text | Optional description |
+
+### Attachment Operations
+
+**Attach file to any record:**
+```python
+import base64
+
+with open('/path/to/file.pdf', 'rb') as f:
+    file_content = base64.b64encode(f.read()).decode('utf-8')
+
+attachment_id = client.create('ir.attachment', {
+    'name': 'Signed_Quote.pdf',
+    'datas': file_content,
+    'res_model': 'purchase.order',
+    'res_id': 13,  # PO ID
+    'mimetype': 'application/pdf',
+    'type': 'binary',
+    'description': 'Vendor signed quote - December 2025',
+})
+```
+
+**Get attachments for a record:**
+```python
+attachments = client.search_read('ir.attachment',
+    [('res_model', '=', 'purchase.order'), ('res_id', '=', 13)],
+    fields=['name', 'mimetype', 'file_size', 'create_date'])
+```
+
+---
+
+# PART 11: CHATTER & ACTIVITIES
+
+## Posting Messages (mail.message)
+
+Every record has a "chatter" where you can post notes and track history.
+
+**Post a note:**
+```python
+client.execute_kw('purchase.order', 'message_post', [po_id],
+    body='<p>Vendor confirmed delivery date: January 15, 2026</p>',
+    message_type='comment')
+```
+
+**Get messages for a record:**
+```python
+messages = client.search_read('mail.message',
+    [('model', '=', 'purchase.order'), ('res_id', '=', 13)],
+    fields=['body', 'author_id', 'date', 'message_type'],
+    order='date desc', limit=10)
+```
+
+## Activity Types (mail.activity.type)
+
+| ID | Name | Default Delay |
+|----|------|---------------|
+| 1 | Email | 0 days |
+| 2 | Call | 2 days |
+| 3 | Meeting | 0 days |
+| 4 | To-Do | 5 days |
+| 5 | Upload Document | 5 days |
+| 9 | Signature | 2 days |
+
+**Schedule an activity:**
+```python
+from datetime import date, timedelta
+
+activity_id = client.create('mail.activity', {
+    'activity_type_id': 2,  # Call
+    'res_model': 'crm.lead',
+    'res_id': lead_id,
+    'user_id': 2,  # Wesley
+    'date_deadline': (date.today() + timedelta(days=2)).isoformat(),
+    'summary': 'Follow up on proposal',
+    'note': 'Check if they reviewed the pricing',
+})
+```
+
+---
+
+# PART 12: CALENDAR
+
+## Model: calendar.event
+
+**Required Fields:** `name`, `show_as`, `start`, `stop`
+
+**Create calendar event:**
+```python
+event_id = client.create('calendar.event', {
+    'name': 'Discovery Call - Pine Valley',
+    'start': '2025-01-10 14:00:00',
+    'stop': '2025-01-10 15:00:00',
+    'partner_ids': [(6, 0, [partner_id])],  # Attendees
+    'user_id': 2,  # Organizer (Wesley)
+    'location': 'Google Meet',
+    'description': 'Initial discovery call to discuss robotic mowing needs',
+})
+```
+
+---
+
+# PART 13: COMPANIES & USERS
+
+## Companies (res.company)
+
+| ID | Name | Email | Phone |
+|----|------|-------|-------|
+| 1 | TerraSYNC | wesleypitts@terrasync.biz | 8658880049865 |
+| 4 | KnoxBots | hello@knoxbots.com | +1 865-378-7937 |
+| 6 | TERRASYNC PB | Jet@terrasync.biz | 561 206 2336 |
+
+## Users (res.users)
+
+| ID | Name | Login |
+|----|------|-------|
+| 2 | Wesley Pitts | wesleypitts@terrasync.biz |
+| 41 | Hudson Schmid | hschmid@terrasync.biz |
+| 8 | William Pitts | william@knoxbots.com |
+| 44 | Joshua Lawson | flanksoft@gmail.com |
+
+---
+
+# PART 14: MANY2MANY RELATIONSHIP SYNTAX
+
+When updating many2many fields (tags, categories, etc.), use these commands:
+
+| Command | Syntax | Description |
+|---------|--------|-------------|
+| Link | `(4, id)` | Add a single record |
+| Unlink | `(3, id)` | Remove a single record |
+| Replace | `(6, 0, [ids])` | Replace all with new list |
+| Clear | `(5, 0, 0)` | Remove all links |
+| Create | `(0, 0, {vals})` | Create and link new record |
+
+**Examples:**
+```python
+# Add one tag
+client.write('crm.lead', [lead_id], {'tag_ids': [(4, 20)]})
+
+# Remove one tag
+client.write('crm.lead', [lead_id], {'tag_ids': [(3, 20)]})
+
+# Replace all tags
+client.write('crm.lead', [lead_id], {'tag_ids': [(6, 0, [16, 20, 24])]})
+
+# Clear all tags
+client.write('crm.lead', [lead_id], {'tag_ids': [(5, 0, 0)]})
+```
+
+---
+
+# PART 15: COLOR REFERENCE
+
+Odoo uses color IDs 0-11 for tags:
+
+| ID | Color |
+|----|-------|
+| 0 | No color (gray) |
+| 1 | Red |
+| 2 | Orange |
+| 3 | Yellow |
+| 4 | Light Blue |
+| 5 | Purple |
+| 6 | Pink |
+| 7 | Fuchsia |
+| 8 | Green |
+| 9 | Cyan |
+| 10 | Blue |
+| 11 | Gray |
+
+---
+
+# PART 16: ERROR HANDLING
+
+## Common Errors & Solutions
+
+### "company inconsistencies" Error
+**Cause:** User-defined Defaults have wrong company account IDs
+**Fix:** Settings > Technical > Actions > User-defined Defaults > Delete bad defaults
+
+### "Access Denied" Error
+**Cause:** API key permissions or multi-company access
+**Fix:** Check user has access to the company in Odoo settings
+
+### "Invalid field 'X'" Error
+**Cause:** Field name changed in Odoo 19 vs older versions
+**Fix:** Use `fields_get()` to discover correct field names
+
+### Record Not Found
+**Cause:** Wrong ID or record was deleted
+**Fix:** Search by name instead of hardcoded ID
+
+---
+
+# PART 17: QUICK REFERENCE COMMANDS
+
+## When User Says... Do This:
+
+| User Request | Action |
+|-------------|--------|
+| "Create a lead for X" | `client.create('crm.lead', {...})` |
+| "Move lead to Presentation stage" | `client.write('crm.lead', [id], {'stage_id': 5})` |
+| "Add High Priority tag" | `client.write('crm.lead', [id], {'tag_ids': [(4, 20)]})` |
+| "Attach the quote to the PO" | Use `ir.attachment` with base64-encoded file |
+| "Create a 40% bill" | Create `account.move` with 40% of line quantities |
+| "What POs need billing?" | Search `purchase.order` with `invoice_status='to invoice'` |
+| "Mark deal as lost" | `client.write('crm.lead', [id], {'active': False, 'lost_reason_id': X})` |
+| "Schedule a call" | Create `mail.activity` with `activity_type_id=2` |
+| "Post a note to the record" | Use `message_post` method |
+| "Create a contact tag" | `client.create('res.partner.category', {'name': X, 'color': Y})` |
+| "Create a CRM tag" | `client.create('crm.tag', {'name': X, 'color': Y})` |
+
+---
+
+# PART 18: HELPDESK MODULE
+
+## Model: helpdesk.ticket
+
+### Helpdesk Teams (helpdesk.team)
+
+| ID | Name |
+|----|------|
+| 5 | Customer Care |
+| 1 | Customer Care |
+| 7 | Customer Support Standard |
+| 6 | MAINTAINME Customer care |
+| 8 | SYNC Plan Support |
+
+### Helpdesk Tags (helpdesk.tag)
+
+| ID | Name | Color |
+|----|------|-------|
+| 3 | MaintainME Plan | 11 |
+| 1 | NEW CUSTOMER | 1 |
+| 2 | SYNC Plan | 7 |
+
+### Helpdesk Operations
+
+**Create a helpdesk ticket:**
+```python
+ticket_id = client.create('helpdesk.ticket', {
+    'name': 'Mower not starting',
+    'partner_id': partner_id,
+    'team_id': 8,  # SYNC Plan Support
+    'tag_ids': [(6, 0, [2])],  # SYNC Plan tag
+    'description': 'Customer reports mower will not power on after winter storage',
+})
+```
+
+**Get open tickets:**
+```python
+tickets = client.search_read('helpdesk.ticket',
+    [('stage_id.fold', '=', False)],
+    fields=['name', 'partner_id', 'team_id', 'stage_id', 'create_date'],
+    order='create_date desc')
+```
+
+---
+
+# PART 19: FIELD SERVICE MODULE
+
+## Field Service Projects (project.project with is_fsm=True)
+
+| ID | Name |
+|----|------|
+| 12 | Field Service |
+| 22 | Installation |
+| 33 | Dennis Green MaintainME |
+| 49 | Chelsey Holt MaintainME |
+| 2 | Field Service |
+| 9 | Field Service |
+| 25 | Judy Martin MaintainME |
+| 27 | Installation Kailyn |
+| 15 | Kenny Dupar MaintainME |
+
+### FSM Operations
+
+**Create a field service task:**
+```python
+task_id = client.create('project.task', {
+    'name': 'Install mower - New Client Site',
+    'project_id': 22,  # Installation project
+    'partner_id': partner_id,
+    'planned_date_begin': '2025-01-15 09:00:00',
+    'planned_date_end': '2025-01-15 17:00:00',
+    'user_ids': [(6, 0, [2])],  # Assign to Wesley
+})
+```
+
+---
+
+# PART 20: ELECTRONIC SIGNATURES (Sign Module)
+
+## Sign Templates (sign.template)
+
+| ID | Name |
+|----|------|
+| 9 | SYNC PLAN CONTRACT |
+| 21 | PILOT PROGRAM SERVICE CONTRACT.pdf |
+| 22 | MaintainME SERVICE CONTRACT |
+| 26 | KNOXBOTS INSTALLATION CONTRACT.pdf |
+| 27 | KNOXBOTS INSTALLATION COMPLETION AGREEMENT.pdf |
+| 30 | KNOXBOTS MAINTAINME SERVICE CONTRACT.pdf |
+| 54 | TerraSYNC Installation Completion Agreement.pdf |
+| 59 | SYNC Plan Service Contract.pdf |
+| 60 | Marketing Intern Offer Letter - Summer Scott.pdf |
+
+### Sign Request States
+
+| State | Description |
+|-------|-------------|
+| `sent` | Waiting for signature |
+| `signed` | Fully signed |
+| `canceled` | Cancelled |
+
+### Sign Operations
+
+**Get pending signature requests:**
+```python
+pending = client.search_read('sign.request',
+    [('state', '=', 'sent')],
+    fields=['reference', 'template_id', 'create_date'])
+```
+
+**Create a signature request:**
+```python
+# Note: Creating sign requests via API requires the template_id and signer details
+request_id = client.create('sign.request', {
+    'template_id': 59,  # SYNC Plan Service Contract
+    'reference': 'Contract - Client Name',
+    'request_item_ids': [(0, 0, {
+        'partner_id': partner_id,
+        'role_id': 1,  # Signer role
+    })],
+})
+```
+
+---
+
+# PART 21: DOCUMENTS MODULE
+
+## Document Tags (documents.tag)
+
+| ID | Name |
+|----|------|
+| 28 | Product > New |
+| 29 | Product > Plans |
+| 30 | Product > DataSheets |
+| 31 | Product > Specs |
+| 32 | Product > MSDS |
+| 4 | Validated |
+| 6 | HR |
+| 8 | Legal |
+| 11 | Contracts |
+| 10 | Presentations |
+| 33 | Contracts (HR) |
+| 26 | Employees Documents |
+| 37 | Payslips (HR) |
+| 27 | Certifications |
+| 34 | Signature Request |
+
+### Documents Operations
+
+**Get documents:**
+```python
+docs = client.search_read('documents.document',
+    fields=['name', 'folder_id', 'type', 'owner_id'],
+    limit=20, order='create_date desc')
+```
+
+**Upload a document:**
+```python
+import base64
+
+with open('/path/to/file.pdf', 'rb') as f:
+    file_content = base64.b64encode(f.read()).decode('utf-8')
+
+doc_id = client.create('documents.document', {
+    'name': 'Contract - Client Name.pdf',
+    'datas': file_content,
+    'folder_id': folder_id,
+    'tag_ids': [(6, 0, [11])],  # Contracts tag
+})
+```
+
+---
+
+# PART 22: EMAIL MARKETING (Mass Mailing)
+
+## Mailing Lists (mailing.list)
+
+| ID | Name | Contacts |
+|----|------|----------|
+| 3 | Commercial Newsletter | 6 |
+| 2 | Residential Customer Newsletter | 77 |
+| 1 | Newsletter | 8 |
+
+## Mass Mailings (mailing.mailing)
+
+| ID | Subject | State |
+|----|---------|-------|
+| 9 | News Template | draft |
+| 5 | Improved Support System | done |
+| 3 | Freezing Temperatures Ahead | done |
+| 2 | Kickoff to the Season | done |
+| 1 | Welcome to Our New Platform | done |
+
+### Email Marketing Operations
+
+**Get mailing lists:**
+```python
+lists = client.search_read('mailing.list',
+    fields=['name', 'contact_count', 'is_public'])
+```
+
+**Add contact to mailing list:**
+```python
+client.create('mailing.contact', {
+    'name': 'John Smith',
+    'email': 'john@example.com',
+    'list_ids': [(6, 0, [2])],  # Residential Newsletter
+})
+```
+
+---
+
+# PART 23: SOCIAL MEDIA MODULE
+
+## Social Accounts (social.account)
+
+| ID | Name | Type |
+|----|------|------|
+| 1 | TERRASYNC | push_notifications |
+| 2 | KnoxBOTS | push_notifications |
+| 3 | KnoxBots | instagram |
+| 4 | KnoxBots | facebook |
+| 5 | TerraSYNC | linkedin |
+| 6 | KnoxBots | linkedin |
+| 7 | McGinnis Technology Group | linkedin |
+
+### Social Media Operations
+
+**Create a social post:**
+```python
+post_id = client.create('social.post', {
+    'message': 'Check out our latest robotic mowing installation!',
+    'account_ids': [(6, 0, [5])],  # TerraSYNC LinkedIn
+    'post_method': 'now',  # or 'scheduled'
+})
+```
+
+**Get scheduled posts:**
+```python
+posts = client.search_read('social.post',
+    [('state', '=', 'scheduled')],
+    fields=['message', 'scheduled_date', 'account_ids'])
+```
+
+---
+
+# PART 24: MAINTENANCE & EQUIPMENT
+
+## Equipment Categories (maintenance.equipment.category)
+
+| ID | Name |
+|----|------|
+| 1 | MOWER |
+
+## Equipment (maintenance.equipment)
+
+Your system tracks **24 pieces of equipment** including mowers assigned to customers like:
+- UT GARDENS 1
+- James Mobley, James Ray, Jeff Scott, etc.
+
+### Maintenance Operations
+
+**Create equipment:**
+```python
+equipment_id = client.create('maintenance.equipment', {
+    'name': 'Husqvarna 450X - Client Name',
+    'category_id': 1,  # MOWER
+    'partner_id': partner_id,
+    'technician_user_id': 2,  # Wesley
+    'serial_no': 'HQ450X-12345',
+})
+```
+
+**Create maintenance request:**
+```python
+request_id = client.create('maintenance.request', {
+    'name': 'Blade replacement needed',
+    'equipment_id': equipment_id,
+    'request_date': '2025-01-15',
+    'maintenance_type': 'corrective',  # or 'preventive'
+})
+```
+
+---
+
+# PART 25: REPAIR MODULE
+
+## Repair Orders (repair.order)
+
+| ID | Name | State |
+|----|------|-------|
+| 22 | KB/RO/00008 | confirmed |
+| 4 | KB/RO/00002 | done |
+| 2 | WH/RO/00002 | done |
+| 1 | WH/RO/00001 | done |
+
+### Repair Operations
+
+**Create repair order:**
+```python
+repair_id = client.create('repair.order', {
+    'name': 'Repair - Mower blade replacement',
+    'product_id': product_id,
+    'partner_id': partner_id,
+    'location_id': location_id,
+    'description': 'Customer reports blades are worn',
+})
+```
+
+---
+
+# PART 26: TIME OFF / LEAVE
+
+## Leave Types (hr.leave.type)
+
+| ID | Name |
+|----|------|
+| 1 | Paid Time Off |
+| 2 | Sick Time Off |
+| 4 | Unpaid |
+| 3 | Compensatory Days |
+| 6 | Extra Time Off |
+| 5 | Extra Hours |
+
+### Time Off Operations
+
+**Request time off:**
+```python
+leave_id = client.create('hr.leave', {
+    'name': 'Vacation',
+    'holiday_type': 'employee',
+    'employee_id': employee_id,
+    'holiday_status_id': 1,  # Paid Time Off
+    'date_from': '2025-01-20 08:00:00',
+    'date_to': '2025-01-24 17:00:00',
+})
+```
+
+---
+
+# PART 27: RECRUITMENT
+
+## Recruitment Stages (hr.recruitment.stage)
+
+| ID | Name | Sequence |
+|----|------|----------|
+| 1 | New | 0 |
+| 2 | Qualification | 1 |
+| 3 | First Interview | 2 |
+| 7 | Shortlist | 3 |
+| 4 | Second Interview | 4 |
+| 5 | Contract Proposal | 5 |
+| 6 | Contract Signed | 6 |
+
+### Recruitment Operations
+
+**Create job applicant:**
+```python
+applicant_id = client.create('hr.applicant', {
+    'name': 'John Smith - Sales Agent',
+    'partner_name': 'John Smith',
+    'email_from': 'john@example.com',
+    'partner_phone': '555-1234',
+    'job_id': 10,  # Sales Agent
+    'stage_id': 1,  # New
+})
+```
+
+---
+
+# PART 28: PLANNING & ROLES
+
+## Planning Roles (planning.role)
+
+| ID | Name |
+|----|------|
+| 1 | Robotic Mower Specialist |
+| 2 | Sales |
+| 3 | Executive Assistant |
+
+---
+
+# PART 29: WEBSITE BLOG
+
+## Blogs (blog.blog)
+
+| ID | Name |
+|----|------|
+| 1 | TERRASYNC Blog - The Future of Grounds Automation |
+| 2 | News |
+| 3 | Success Stories |
+
+## Blog Posts (blog.post)
+
+| ID | Title | Published | Visits |
+|----|-------|-----------|--------|
+| 10 | The Unexpected Environmental Case for Robotic Mowers | Yes | 45 |
+| 9 | Generation 3 Grounds Automation | Yes | 71 |
+| 8 | 5 Ways the Korechi Pik'r-X Can Transform Your Driving Range | Yes | 516 |
+| 7 | Knox Bots: Grounds Maintenance with Automation | Yes | 157 |
+| 6 | KnoxBots wins $25,000 in two Anderson Center pitch competitions | Yes | 437 |
+| 5 | Making the Cut | Yes | 464 |
+| 2 | Revolutionizing the Lawn Care Industry | Yes | 489 |
+
+### Blog Operations
+
+**Create blog post:**
+```python
+post_id = client.create('blog.post', {
+    'name': 'New Blog Post Title',
+    'blog_id': 1,  # TERRASYNC Blog
+    'content': '<p>Blog content goes here...</p>',
+    'is_published': False,  # Start as draft
+})
+```
+
+**Publish a blog post:**
+```python
+client.write('blog.post', [post_id], {'is_published': True})
+```
+
+---
+
+# PART 30: KNOWLEDGE BASE
+
+## Knowledge Articles (knowledge.article)
+
+| ID | Name |
+|----|------|
+| 197 | Welcome Hudson Schmid |
+| 52 | Welcome Cameron Sluder |
+| 75 | Wireless Install |
+
+### Knowledge Operations
+
+**Create knowledge article:**
+```python
+article_id = client.create('knowledge.article', {
+    'name': 'How to Install Robotic Mowers',
+    'body': '<p>Installation steps...</p>',
+})
+```
+
+---
+
+# PART 31: APPROVALS
+
+## Approval Categories (approval.category)
+
+| ID | Name |
+|----|------|
+| 1 | Business Trip |
+| 2 | Borrow Items |
+| 3 | General Approval |
+| 4 | Contract Approval |
+| 5 | Payment Application |
+| 8 | Procurement |
+| 9 | Create RFQ's |
+
+### Approval Operations
+
+**Create approval request:**
+```python
+approval_id = client.create('approval.request', {
+    'name': 'Approval for new equipment purchase',
+    'category_id': 8,  # Procurement
+    'request_owner_id': 2,  # Wesley
+    'reason': 'Need to purchase new mower for client installation',
+})
+```
+
+---
+
+# PART 32: PRICELISTS
+
+## Key Pricelists (product.pricelist)
+
+| ID | Name |
+|----|------|
+| 1 | Default |
+| 8 | Promo |
+| 9 | Nexmow Dealer Tiered Pricing |
+| 18 | Demo Unit Pricing |
+| 35 | MSRP (Sales Price) |
+| 36 | Dealer Cost (Cost) |
+
+### Pricelist Operations
+
+**Get product price from pricelist:**
+```python
+# Pricelists affect pricing on sales orders
+# Set pricelist on a sales order:
+client.write('sale.order', [order_id], {'pricelist_id': 35})  # MSRP pricing
+```
+
+---
+
+# PART 33: SUBSCRIPTIONS
+
+## Sale Order Close Reasons (sale.order.close.reason)
+
+| ID | Name |
+|----|------|
+| 1 | Subscription is too expensive |
+| 2 | Subscription does not meet my requirements |
+| 4 | Cancelled |
+| 5 | I don't use it |
+| 7 | The subscription was renewed with a new plan |
+| 8 | End of contract |
+| 10 | Unpaid subscription |
+
+---
+
+# PART 34: LOYALTY & GIFT CARDS
+
+## Loyalty Programs (loyalty.program)
+
+| ID | Name | Type |
+|----|------|------|
+| 1 | Gift Cards | gift_card |
+
+---
+
+# PART 35: GAMIFICATION BADGES
+
+The system has **42 gamification badges** including:
+- Good Job, Problem Solver, Brilliant
+- Get started, Know yourself, Power User
+- Popular Question, Famous Question
+- Student, Teacher, Scholar
+- Nice Answer, Good Answer, Great Answer
+
+---
+
+# PART 36: VOIP (Phone Integration)
+
+VOIP is configured. User fields available:
+- `voip_provider_id`
+- `voip_secret`
+- `voip_username`
+
+---
+
+# PART 37: CRM STAGES (CORRECT IDs)
+
+| ID | Name | Sequence | Won |
+|----|------|----------|-----|
+| 1 | Lead | 0 | No |
+| 16 | Important | 1 | No |
+| 11 | First Touch | 2 | No |
+| 3 | Discovery call is Set | 3 | No |
+| 12 | Discovery Validation | 4 | No |
+| 13 | Presentation stage | 5 | No |
+| 6 | Pilot Program Contract Signature | 6 | No |
+| 14 | Final Buying Steps | 7 | No |
+| 5 | Proposal Sent | 8 | No |
+| 10 | On hold | 9 | No |
+| 8 | Converted | 10 | **YES** |
+| 7 | Onboarding | 11 | No |
+| 15 | Archived But not Lost | 12 | No |
+| 17 | CLEARD 2025 | 13 | **YES** |
+
+---
+
+# PART 38: EXPENSE PRODUCTS
+
+Products that can be expensed:
+
+| ID | Name |
+|----|------|
+| 1 | Meals |
+| 2 | Travel & Accommodation |
+| 3 | Mileage |
+| 4 | Gifts |
+| 5 | Communication |
+| 6 | Expenses |
+| 57 | Costs of Goods Sold |
+| 58 | Bank Fee |
+| 61 | Gas / Fuel |
+| 65 | Business Meal |
+| 68 | Insurance |
+
+---
+
+# PART 39: TESTING & DISCOVERY
+
+**Test connection:**
+```bash
+python tools-and-utilities/odoo_client.py
+```
+
+**Full introspection:**
+```bash
+python tools-and-utilities/odoo_full_discovery.py
+```
+
+**Gap analysis (find missing modules):**
+```bash
+python tools-and-utilities/odoo_gap_analysis.py
+```
+
+**Discover fields for any model:**
+```python
+fields = client.fields_get('crm.lead')
+for name, data in fields.items():
+    print(f"{name}: {data['type']} - {data['string']}")
+```
+
+---
+
+# PART 40: MODEL COUNT BY PREFIX
+
+| Prefix | Count | Description |
+|--------|-------|-------------|
+| account | 135 | Accounting |
+| hr | 111 | Human Resources |
+| ir | 74 | System/Technical |
+| mail | 47 | Messaging |
+| stock | 46 | Inventory |
+| sale | 33 | Sales |
+| report | 31 | Reporting |
+| res | 31 | Resources/Settings |
+| product | 30 | Products |
+| website | 29 | Website |
+| pos | 26 | Point of Sale |
+| crm | 25 | CRM |
+| mrp | 25 | Manufacturing |
+| project | 22 | Projects |
+| sign | 18 | Signatures |
+| helpdesk | 14 | Helpdesk |
+| mailing | 14 | Email Marketing |
+| documents | 13 | Documents |
+| slide | 12 | eLearning |
+| social | 12 | Social Media |
+| calendar | 11 | Calendar |
+| gamification | 10 | Gamification |
+| planning | 10 | Planning |
+
+**TOTAL: 1,098 models**
+
+---
+
+# PART 41: PYTHON SCRIPTING PATTERNS
+
+## Windows Console Unicode Fix
+
+When scripts output Unicode (emojis, special characters) from Odoo data, Windows PowerShell throws `UnicodeEncodeError`. Fix with:
+
+```python
+import sys
+import io
+
+# Add at top of script, before any print statements
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+```
+
+## Avoid Inline Python with Complex Escaping
+
+Complex Python one-liners with quotes/escaping often fail on Windows PowerShell. Instead of:
+
+```bash
+# BAD - escaping issues
+python -c "print('data-embedded=\"test\"')"
+```
+
+Write a proper script file:
+
+```python
+# GOOD - create tools-and-utilities/my_script.py
+marker = 'data-embedded="articleIndex"'
+if marker in body:
+    print("Found it!")
+```
+
+Then run: `python tools-and-utilities/my_script.py`
+
+## Script Template for Odoo Operations
+
+```python
+#!/usr/bin/env python3
+"""
+Description of what this script does.
+"""
+import os
+import sys
+import io
+
+# Windows console UTF-8 fix
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+
+# Add tools directory to path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from odoo_client import OdooClient
+
+def main():
+    client = OdooClient()
+    if not client.connect():
+        print('Failed to connect to Odoo')
+        sys.exit(1)
+    
+    # Your operations here
+    pass
+
+if __name__ == '__main__':
+    main()
+```

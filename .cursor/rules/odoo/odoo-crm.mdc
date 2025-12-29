@@ -1,0 +1,253 @@
+# Odoo CRM Module
+
+Use when working with leads, opportunities, pipeline stages, or sales activities.
+
+## Model: crm.lead (141 fields)
+
+**Required Fields:** `name`, `type`
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | Opportunity name (required) |
+| `type` | selection | `'lead'` or `'opportunity'` (required) |
+| `partner_id` | many2one | Linked contact |
+| `contact_name` | char | Contact person name |
+| `email_from` | char | Contact email |
+| `phone` | char | Phone number |
+| `mobile` | char | Mobile phone |
+| `partner_name` | char | Company name |
+| `street` | char | Address |
+| `city` | char | City |
+| `state_id` | many2one | State/Province |
+| `country_id` | many2one | Country |
+| `stage_id` | many2one | Pipeline stage |
+| `user_id` | many2one | Salesperson |
+| `team_id` | many2one | Sales team |
+| `expected_revenue` | monetary | Expected deal value |
+| `probability` | float | Win probability (0-100) |
+| `date_deadline` | date | Expected closing date |
+| `priority` | selection | `'0'`=Low, `'1'`=Medium, `'2'`=High, `'3'`=Very High |
+| `tag_ids` | many2many | CRM tags |
+| `source_id` | many2one | Lead source (UTM) |
+| `medium_id` | many2one | Marketing medium (UTM) |
+| `campaign_id` | many2one | Marketing campaign (UTM) |
+| `description` | text | Internal notes |
+| `lost_reason_id` | many2one | Why deal was lost |
+
+## CRM Pipeline Stages (crm.stage) - 14 Stages
+
+| ID | Name | Won? |
+|----|------|------|
+| 1 | Lead | No |
+| 2 | Important | No |
+| 3 | First Touch | No |
+| 4 | Discovery call is Set | No |
+| 5 | Discovery Validation | No |
+| 6 | Presentation stage | No |
+| 7 | Pilot Program Contract Signature | No |
+| 8 | Final Buying Steps | No |
+| 9 | Proposal Sent | No |
+| 10 | On hold | No |
+| 11 | Converted | **Yes** |
+| 12 | Onboarding | No |
+| 13 | Archived But not Lost | No |
+| 14 | CLEARD 2025 | **Yes** |
+
+## CRM Tags (crm.tag) - 11 Tags
+
+| ID | Name | Color | Use Case |
+|----|------|-------|----------|
+| 14 | Slope | 3 (Yellow) | Terrain has slopes |
+| 15 | Complex Terrain | 3 | Difficult mowing |
+| 16 | Enterprise | 9 (Fuchsia) | Large organization |
+| 17 | Small Business | 9 | SMB prospect |
+| 18 | Govt. | 9 | Government entity |
+| 19 | Residential | 5 (Purple) | Home/residential |
+| 20 | High Priority | 1 (Red) | Urgent follow-up |
+| 21 | Medium Priority | 4 (Light Blue) | Normal priority |
+| 22 | Low Priority | 10 (Green) | Can wait |
+| 23 | Louisville | 8 (Dark Blue) | Louisville territory |
+| 24 | HUB Pilot user | 7 (Blue) | Beta testing HUB |
+
+## Sales Teams (crm.team) - 6 Teams
+
+| ID | Name | Leader |
+|----|------|--------|
+| 10 | TERRASYNC AMBASSADORS | None |
+| 9 | TERRASYNC HUB BETA TESTER | Wesley Pitts |
+| 8 | Knoxville Residential | Wesley Pitts |
+| 6 | West Palm Beach | Hudson Schmid |
+| 3 | Point of Sale | None |
+| 2 | Website | None |
+
+## Lost Reasons (crm.lost.reason) - 4 Reasons
+
+| ID | Name |
+|----|------|
+| 1 | Too expensive |
+| 2 | We don't have people/skills |
+| 3 | Not enough stock |
+| 4 | Follow up time too slow |
+
+## UTM Sources (utm.source) - 35 Sources
+
+| ID | Name |
+|----|------|
+| 1 | Search engine |
+| 2 | Lead Recall |
+| 3 | Newsletter |
+| 4 | Facebook |
+| 5 | X (Twitter) |
+| 6 | LinkedIn |
+| 11 | Livechat |
+| ... | (35 total) |
+
+## Common CRM Operations
+
+### Create a Lead
+
+```python
+lead_id = client.create('crm.lead', {
+    'name': 'Pine Valley Golf Club - Robotic Mowers',
+    'type': 'lead',
+    'contact_name': 'John Smith',
+    'email_from': 'john@pinevalley.com',
+    'phone': '555-123-4567',
+    'partner_name': 'Pine Valley Golf Club',
+    'expected_revenue': 45000,
+    'priority': '2',  # High
+    'tag_ids': [(6, 0, [16, 20])],  # Enterprise + High Priority
+    'source_id': 6,  # LinkedIn
+    'team_id': 8,  # Knoxville Residential
+})
+```
+
+### Create an Opportunity (skip lead stage)
+
+```python
+opp_id = client.create('crm.lead', {
+    'name': 'Country Club Expansion',
+    'type': 'opportunity',  # Direct to opportunity
+    'partner_id': existing_partner_id,  # Link existing contact
+    'expected_revenue': 120000,
+    'probability': 60,
+    'stage_id': 5,  # Discovery Validation
+    'date_deadline': '2025-03-15',
+})
+```
+
+### Move Lead to Stage
+
+```python
+# Move to Presentation stage
+client.write('crm.lead', [lead_id], {'stage_id': 6})
+```
+
+### Convert Lead to Opportunity
+
+```python
+client.write('crm.lead', [lead_id], {'type': 'opportunity'})
+```
+
+### Add Tags to Lead
+
+```python
+# Add single tag
+client.write('crm.lead', [lead_id], {'tag_ids': [(4, 20)]})  # Add High Priority
+
+# Set multiple tags (replaces existing)
+client.write('crm.lead', [lead_id], {'tag_ids': [(6, 0, [16, 20, 23])]})
+```
+
+### Mark Lead as Lost
+
+```python
+client.write('crm.lead', [lead_id], {
+    'active': False,
+    'lost_reason_id': 1,  # Too expensive
+})
+```
+
+### Mark Lead as Won
+
+```python
+client.write('crm.lead', [lead_id], {'stage_id': 11})  # Converted (won)
+```
+
+### Get Pipeline Summary
+
+```python
+# Get leads by stage
+stages = client.search_read('crm.stage', [], fields=['name', 'sequence'])
+
+for stage in stages:
+    leads = client.search_read('crm.lead', 
+        [('stage_id', '=', stage['id']), ('type', '=', 'opportunity')],
+        fields=['name', 'expected_revenue']
+    )
+    total = sum(l.get('expected_revenue', 0) or 0 for l in leads)
+    print(f"{stage['name']}: {len(leads)} deals, ${total:,.0f}")
+```
+
+### Search Leads
+
+```python
+# Find high-priority leads assigned to Wesley
+leads = client.search_read('crm.lead', [
+    ('priority', '>=', '2'),
+    ('user_id', '=', 2),  # Wesley
+    ('type', '=', 'lead'),
+], fields=['name', 'email_from', 'expected_revenue'])
+
+# Find leads from LinkedIn
+linkedin_leads = client.search_read('crm.lead', [
+    ('source_id', '=', 6),  # LinkedIn
+], fields=['name', 'contact_name', 'create_date'])
+```
+
+### Link Lead to Existing Contact
+
+```python
+# Find or create contact first
+contact = client.get_contact_by_email('john@example.com')
+if not contact:
+    contact_id = client.create_contact(
+        name='John Smith',
+        email='john@example.com',
+        is_company=False
+    )
+else:
+    contact_id = contact['id']
+
+# Link to lead
+client.write('crm.lead', [lead_id], {'partner_id': contact_id})
+```
+
+## Using OdooClient Helper Methods
+
+```python
+# Create lead with helper
+lead_id = client.create_lead(
+    name='New Golf Course',
+    contact_name='Jane Doe',
+    email='jane@golf.com',
+    phone='555-9876',
+    company='Sunrise Golf',
+    expected_revenue=75000,
+    description='Interested in 3 robotic mowers'
+)
+
+# Get CRM stages
+stages = client.get_crm_stages()
+
+# Get leads
+leads = client.get_leads(limit=20, stage_id=5)
+
+# Move to stage
+client.move_lead_to_stage(lead_id, stage_id=6)
+
+# Convert to opportunity
+client.convert_lead_to_opportunity(lead_id)
+```

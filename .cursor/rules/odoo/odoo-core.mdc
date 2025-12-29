@@ -1,0 +1,239 @@
+# Odoo Core API - CRUD, Domains, Attachments
+
+Use when performing basic Odoo operations, understanding domain syntax, or working with file attachments.
+
+## Standard CRUD Methods (Available on ALL Models)
+
+| Method | Signature | Returns | Description |
+|--------|-----------|---------|-------------|
+| `search` | `(domain, limit, order)` | `[ids]` | Find record IDs matching domain |
+| `search_read` | `(domain, fields, limit, order)` | `[{dict}]` | Search + read in one call |
+| `read` | `([ids], fields)` | `[{dict}]` | Read specific records by ID |
+| `create` | `({vals})` | `id` | Create new record, returns ID |
+| `write` | `([ids], {vals})` | `True` | Update records |
+| `unlink` | `([ids])` | `True` | Delete records |
+| `fields_get` | `(attributes)` | `{dict}` | Get field definitions |
+| `name_get` | `([ids])` | `[(id, name)]` | Get display names |
+
+## Domain Filter Syntax
+
+Domains are lists of tuples that define search conditions:
+
+```python
+# Operators: =, !=, >, >=, <, <=, like, ilike, in, not in, child_of, parent_of
+
+# Single condition
+[('state', '=', 'purchase')]
+
+# AND conditions (implicit)
+[('state', '=', 'purchase'), ('amount_total', '>', 10000)]
+
+# OR conditions (explicit with '|')
+['|', ('state', '=', 'draft'), ('state', '=', 'sent')]
+
+# Complex: (A OR B) AND C
+['|', ('type', '=', 'lead'), ('type', '=', 'opportunity'), ('active', '=', True)]
+
+# Contains (case-insensitive)
+[('name', 'ilike', 'golf')]
+
+# In list
+[('state', 'in', ['draft', 'sent', 'purchase'])]
+
+# Date range
+[('create_date', '>=', '2025-01-01'), ('create_date', '<=', '2025-12-31')]
+
+# Relational field (traverse relationship)
+[('partner_id.name', 'ilike', 'terrasync')]
+
+# Empty / not empty
+[('email', '!=', False)]  # Has email
+[('phone', '=', False)]   # No phone
+```
+
+## Many2Many Relationship Syntax
+
+When writing to Many2Many or One2Many fields:
+
+```python
+# Replace all related records
+'tag_ids': [(6, 0, [1, 2, 3])]  # Set to IDs 1, 2, 3
+
+# Add a single record
+'tag_ids': [(4, tag_id)]  # Link tag_id
+
+# Remove a single record (unlink, don't delete)
+'tag_ids': [(3, tag_id)]  # Unlink tag_id
+
+# Create new record inline
+'order_line': [(0, 0, {'product_id': 1, 'quantity': 5})]
+
+# Delete a record
+'order_line': [(2, line_id)]  # Delete the line
+
+# Clear all
+'tag_ids': [(5, 0, 0)]  # Remove all links
+```
+
+## File Attachments (ir.attachment)
+
+### Attach a File to Any Record
+
+```python
+import base64
+import os
+
+# Read and encode file
+with open('/path/to/file.pdf', 'rb') as f:
+    file_content = base64.b64encode(f.read()).decode('utf-8')
+
+# Create attachment
+attachment_id = client.create('ir.attachment', {
+    'name': 'document.pdf',
+    'datas': file_content,
+    'res_model': 'crm.lead',  # Model to attach to
+    'res_id': lead_id,         # Record ID
+    'mimetype': 'application/pdf',
+    'type': 'binary',
+})
+```
+
+### Using the Client Helper
+
+```python
+# Simpler with OdooClient
+attachment_id = client.attach_file_to_record(
+    'purchase.order', 
+    po_id, 
+    '/path/to/vendor_quote.pdf',
+    description='Vendor signed quote'
+)
+
+# Get attachments for a record
+attachments = client.get_attachments('purchase.order', po_id)
+```
+
+## Chatter / Messages (mail.message)
+
+### Post a Note to Any Record
+
+```python
+# Post internal note
+message_id = client.execute_kw(
+    'crm.lead', 'message_post', [lead_id],
+    body='<p>Called customer, will follow up tomorrow.</p>',
+    message_type='comment'
+)
+```
+
+### Get Messages for a Record
+
+```python
+messages = client.search_read('mail.message', 
+    [('model', '=', 'crm.lead'), ('res_id', '=', lead_id)],
+    fields=['body', 'author_id', 'date', 'message_type'],
+    limit=20, order='date desc'
+)
+```
+
+## Activities (mail.activity)
+
+### Create a Follow-up Activity
+
+```python
+from datetime import date, timedelta
+
+activity_id = client.create('mail.activity', {
+    'res_model': 'crm.lead',
+    'res_model_id': 126,  # ir.model ID for crm.lead (get via search)
+    'res_id': lead_id,
+    'activity_type_id': 2,  # 1=Email, 2=Call, 3=Meeting, 4=To-Do
+    'date_deadline': (date.today() + timedelta(days=3)).isoformat(),
+    'summary': 'Follow up on proposal',
+    'user_id': 2,  # Assigned user
+})
+```
+
+### Activity Types
+
+| ID | Name |
+|----|------|
+| 1 | Email |
+| 2 | Call |
+| 3 | Meeting |
+| 4 | To-Do |
+| 5 | Upload Document |
+
+## Calendar Events (calendar.event)
+
+```python
+# Create calendar event
+event_id = client.create('calendar.event', {
+    'name': 'Discovery Call with Golf Course',
+    'start': '2025-01-15 10:00:00',
+    'stop': '2025-01-15 11:00:00',
+    'partner_ids': [(6, 0, [partner_id])],  # Attendees
+    'location': 'Zoom',
+    'description': 'Initial discovery call',
+})
+```
+
+## Model Introspection
+
+### Get All Fields for a Model
+
+```python
+fields = client.fields_get('crm.lead')
+# Returns dict: {field_name: {type, string, required, selection, relation}}
+
+# Find required fields
+required = [f for f, d in fields.items() if d.get('required')]
+```
+
+### List All Models
+
+```python
+models = client.search_read('ir.model', [], 
+    fields=['model', 'name', 'state'],
+    limit=100
+)
+```
+
+## Color Reference (for tags)
+
+| ID | Color |
+|----|-------|
+| 0 | No color |
+| 1 | Red |
+| 2 | Orange |
+| 3 | Yellow |
+| 4 | Light Blue |
+| 5 | Dark Purple |
+| 6 | Salmon Pink |
+| 7 | Medium Blue |
+| 8 | Dark Blue |
+| 9 | Fuchsia |
+| 10 | Green |
+| 11 | Purple |
+
+## Error Handling
+
+```python
+try:
+    result = client.create('crm.lead', vals)
+except xmlrpc.client.Fault as e:
+    # Odoo-specific error
+    print(f"Odoo Error {e.faultCode}: {e.faultString}")
+except Exception as e:
+    # General error
+    print(f"Error: {e}")
+```
+
+### Common Errors
+
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `Access Denied` | Invalid credentials | Check .env API key |
+| `Object X does not exist` | Model not installed | Check module is installed |
+| `Invalid field Y on model X` | Field name wrong | Use fields_get to verify |
+| `Required field missing` | Missing required value | Add required field to vals |

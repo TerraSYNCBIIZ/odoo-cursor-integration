@@ -1,0 +1,265 @@
+# Odoo Purchase Module
+
+Use when working with purchase orders, RFQs, vendor quotes, and vendor bills.
+
+## Model: purchase.order (94 fields)
+
+**Required Fields:** `partner_id`
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | char | PO number (auto-generated, e.g., P00015) |
+| `partner_id` | many2one | Vendor (required) |
+| `partner_ref` | char | Vendor's reference number |
+| `date_order` | datetime | Order date |
+| `date_planned` | datetime | Expected delivery |
+| `order_line` | one2many | PO lines |
+| `amount_untaxed` | monetary | Subtotal |
+| `amount_tax` | monetary | Tax amount |
+| `amount_total` | monetary | Total |
+| `state` | selection | PO state |
+| `invoice_status` | selection | Billing status |
+| `invoice_ids` | many2many | Linked vendor bills |
+| `user_id` | many2one | Purchase representative |
+| `origin` | char | Source document |
+| `notes` | text | Terms and conditions |
+| `currency_id` | many2one | Currency |
+| `company_id` | many2one | Company |
+
+### PO States
+
+| State | Description |
+|-------|-------------|
+| `draft` | RFQ (Request for Quotation) |
+| `sent` | RFQ sent to vendor |
+| `to approve` | Waiting for approval |
+| `purchase` | Confirmed Purchase Order |
+| `done` | Locked/Complete |
+| `cancel` | Cancelled |
+
+### Invoice/Billing Status
+
+| Status | Description |
+|--------|-------------|
+| `no` | Nothing to bill |
+| `to invoice` | Waiting for bill |
+| `invoiced` | Fully billed |
+
+## Model: purchase.order.line (64 fields)
+
+### Key Fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `order_id` | many2one | Parent PO |
+| `product_id` | many2one | Product |
+| `name` | text | Description |
+| `product_qty` | float | Quantity |
+| `product_uom` | many2one | Unit of measure |
+| `price_unit` | float | Unit price |
+| `price_subtotal` | monetary | Line subtotal |
+| `date_planned` | datetime | Expected date |
+
+## Vendor Bills (account.move with move_type='in_invoice')
+
+### Key Fields for Vendor Bills
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `move_type` | selection | Must be `'in_invoice'` for vendor bills |
+| `partner_id` | many2one | Vendor |
+| `invoice_date` | date | Bill date |
+| `invoice_date_due` | date | Due date |
+| `ref` | char | Vendor reference (their invoice #) |
+| `invoice_origin` | char | Source document (PO number) |
+| `invoice_line_ids` | one2many | Bill lines |
+| `amount_total` | monetary | Total amount |
+| `state` | selection | `draft`, `posted`, `cancel` |
+| `payment_state` | selection | `not_paid`, `partial`, `paid` |
+
+## Common Purchase Operations
+
+### Create a Purchase Order (RFQ)
+
+```python
+po_id = client.create('purchase.order', {
+    'partner_id': vendor_id,
+    'order_line': [
+        (0, 0, {
+            'product_id': product_id,
+            'name': 'Robotic Mower Model X',
+            'product_qty': 2,
+            'price_unit': 5500.00,
+        }),
+        (0, 0, {
+            'product_id': another_product_id,
+            'name': 'Installation Service',
+            'product_qty': 1,
+            'price_unit': 500.00,
+        }),
+    ],
+    'notes': 'Please deliver to main warehouse',
+})
+```
+
+### Confirm a Purchase Order (RFQ → PO)
+
+```python
+# Button confirm
+client.execute_kw('purchase.order', 'button_confirm', [po_id])
+```
+
+### Get PO Details
+
+```python
+# Using helper method
+po = client.get_po_by_name('P00015')
+# or
+po = client.get_po_by_id(po_id)
+
+# Get PO lines
+lines = client.get_po_lines(po_id)
+for line in lines:
+    print(f"{line['name']}: {line['product_qty']} x ${line['price_unit']}")
+```
+
+### Attach Vendor Quote to PO
+
+```python
+# Save signed vendor quote to the PO
+attachment_id = client.attach_file_to_record(
+    'purchase.order',
+    po_id,
+    '/path/to/signed_vendor_quote.pdf',
+    description='Signed vendor quote received 2025-01-15'
+)
+```
+
+### Create Vendor Bill from PO (Partial)
+
+For multi-payment scenarios (e.g., 40% deposit, 60% on delivery):
+
+```python
+# Create 40% deposit bill
+bill_id = client.create_vendor_bill_from_po(
+    po_id,
+    amount_percent=0.4,
+    reference='Vendor INV-001 (40% deposit)'
+)
+
+# Later, create 60% final bill
+final_bill_id = client.create_vendor_bill_from_po(
+    po_id,
+    amount_percent=0.6,
+    reference='Vendor INV-002 (balance)'
+)
+```
+
+### Create Vendor Bill Manually
+
+```python
+bill_id = client.create('account.move', {
+    'move_type': 'in_invoice',
+    'partner_id': vendor_id,
+    'invoice_date': '2025-01-15',
+    'invoice_origin': 'P00015',  # Link to PO
+    'ref': 'VENDOR-INV-12345',  # Vendor's invoice number
+    'invoice_line_ids': [
+        (0, 0, {
+            'name': 'Robotic Mower Model X',
+            'quantity': 2,
+            'price_unit': 5500.00,
+        }),
+    ],
+})
+```
+
+### Post (Confirm) a Vendor Bill
+
+```python
+# Move from draft to posted
+client.execute_kw('account.move', 'action_post', [bill_id])
+```
+
+### Search Purchase Orders
+
+```python
+# Get all POs in purchase state
+confirmed_pos = client.search_read('purchase.order', 
+    [('state', '=', 'purchase')],
+    fields=['name', 'partner_id', 'amount_total', 'invoice_status']
+)
+
+# Get POs waiting for billing
+to_bill = client.search_read('purchase.order',
+    [('invoice_status', '=', 'to invoice')],
+    fields=['name', 'partner_id', 'amount_total']
+)
+```
+
+### Get Vendor Bills for a PO
+
+```python
+# Get PO
+po = client.get_po_by_id(po_id)
+bill_ids = po.get('invoice_ids', [])
+
+if bill_ids:
+    bills = client.read('account.move', bill_ids, 
+        fields=['name', 'amount_total', 'state', 'payment_state'])
+    for bill in bills:
+        print(f"{bill['name']}: ${bill['amount_total']} - {bill['payment_state']}")
+```
+
+## TerraSync Purchase Workflow
+
+1. **RFQ Created** → `state='draft'`
+   - Create PO with vendor and line items
+   
+2. **RFQ Sent to Vendor** → `state='sent'`
+   - Email or send to vendor for quote
+   
+3. **Vendor Sends Quote Back**
+   - Attach signed quote PDF to PO
+   - `client.attach_file_to_record('purchase.order', po_id, quote_path)`
+   
+4. **Confirm PO** → `state='purchase'`
+   - `client.confirm_purchase_order(po_id)`
+   
+5. **Vendor Sends Deposit Invoice** (e.g., 40%)
+   - Create vendor bill: `client.create_vendor_bill_from_po(po_id, 0.4)`
+   - Post bill and record payment
+   
+6. **Goods/Services Received**
+   - Create final vendor bill for remaining 60%
+   - `client.create_vendor_bill_from_po(po_id, 0.6)`
+
+## Using OdooClient Helper Methods
+
+```python
+# Get recent POs
+pos = client.get_purchase_orders(limit=10)
+
+# Get POs for specific vendor
+vendor_pos = client.get_purchase_orders(vendor_id=partner_id)
+
+# Get confirmed POs only
+confirmed = client.get_purchase_orders(state='purchase')
+
+# Get vendor bills
+bills = client.get_vendor_bills(limit=10)
+
+# Get unpaid bills
+unpaid = client.search_read('account.move', [
+    ('move_type', '=', 'in_invoice'),
+    ('payment_state', 'in', ['not_paid', 'partial']),
+], fields=['name', 'partner_id', 'amount_total', 'invoice_date_due'])
+```
+
+## Journals for Purchase/Bills
+
+| ID | Name | Type | Code |
+|----|------|------|------|
+| 2 | Vendor Bills | purchase | BILL |
